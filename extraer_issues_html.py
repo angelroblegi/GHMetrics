@@ -93,3 +93,9 @@ jobs:
 
   - task: PostBuildCleanup@3
     displayName: Clean Agent Directories
+
+
+Direccion de la solucion /AEL.Facturador.BFF.sln
+Project Key AEL.Facturador.BFF:Quality
+Nugetconfig si se necesita /NuGet.Config
+Test /test/AEL.Facturador.BFF.Unittest/AEL.Facturador.BFF.Unittest.csproj
