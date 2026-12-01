@@ -1,101 +1,87 @@
-name: $(date:yyyyMMdd)$(rev:.r)
-variables:
-  MSBUILDDISABLENODEREUSE: '1'
+name: $(date:yyyy).$(date:MMdd)$(rev:.r)
 jobs:
-- job: Job_1
-  displayName: Agent job 1
-  pool:
-    name: DEV
-  steps:
-  - checkout: self
-    clean: true
+  - job: Job_1
+    displayName: Trabajo de agente 1
+    pool:
+      name: DEV
+    steps:
+      - checkout: self
+        clean: true
+      - task: NodeTool@0
+        displayName: Select Nodejs 18
+        inputs:
+          versionSpec: '18.x'
+      - task: Npm@1
+        displayName: Clean NPM Cache
+        enabled: False
+        inputs:
+          command: custom
+          customCommand: 'cache clean --force'
+      - task: Npm@1
+        displayName: Install pnpm
+        inputs:
+          command: custom
+          workingDir: ael-api-nomina-payroll
+          verbose: false
+          customCommand: "install -g pnpm@10.14.0"
+      - task: Bash@3
+        displayName: Install Dependencies
+        inputs:
+          targetType: 'inline'
+          script: |
+            cd ael-api-nomina-payroll
+            pnpm install
+          workingDirectory: '$(System.DefaultWorkingDirectory)'
+      - task: Bash@3
+        displayName: Run Tests
+        inputs:
+          targetType: 'inline'
+          script: |
+            cd ael-api-nomina-payroll
+            pnpm run test
+          workingDirectory: '$(System.DefaultWorkingDirectory)'
+      - task: Bash@3
+        displayName: Build Application
+        inputs:
+          targetType: 'inline'
+          script: |
+            cd ael-api-nomina-payroll
+            pnpm run build
+          workingDirectory: '$(System.DefaultWorkingDirectory)'
+      - task: SonarQubePrepare@4
+        displayName: Prepare analysis on SonarQube
+        continueOnError: True
+        inputs:
+          SonarQube: f888fb0d-cb01-4f98-9d88-9dab141df4d9
+          scannerMode: CLI
+          configMode: manual
+          cliProjectKey: ael-api-nomina-payroll:Quality
+          cliProjectName: ael-api-nomina-payroll:Quality
+          cliProjectVersion: $(Build.BuildNumber)_$(Build.SourceBranchName)
+          cliSources: ael-api-nomina-payroll
+          extraProperties: |
+            sonar.exclusions=**/coverage/**,**/dist/**,**/node_modules/**,ael-api-nomina-payroll/src/databases/**,ael-api-nomina-payroll/src/app.*,ael-api-nomina-payroll/src/server.*,ael-api-nomina-payroll/src/swaggerOptions.*,ael-api-nomina-payroll/src/constants/**,ael-api-nomina-payroll/src/mocks/**,ael-api-nomina-payroll/src/validators/**
+            sonar.sources=ael-api-nomina-payroll/src
+            sonar.tests=ael-api-nomina-payroll/src
+            sonar.test.inclusions=**/*.spec.ts
+            sonar.javascript.lcov.reportPaths=ael-api-nomina-payroll/coverage/lcov.info
+            sonar.branch.name=$(Build.SourceBranchName)
+      - task: SonarQubeAnalyze@5
+        displayName: Run Code Analysis
+      - task: SonarQubePublish@5
+        displayName: Publish Quality Gate Result
+        inputs:
+          pollingTimeoutSec: 500
+      - task: sonar-buildbreaker@8
+        displayName: Break build on quality gate failure
+        inputs:
+          SonarQube: f888fb0d-cb01-4f98-9d88-9dab141df4d9
+      - task: PostBuildCleanup@3
+        displayName: Clean Agent Directories
+...
 
-  - task: NuGetAuthenticate@1
-    displayName: 'NuGet Authenticate'
-    inputs:
-      nuGetServiceConnections: 'Feed_Transversales_Auditoria'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Restore NuGet Packages'
-    inputs:
-      command: 'restore'
-      projects: '**/AEL.Facturador.BFF.sln'
-      feedsToUse: 'select'
-
-  - task: SonarQubePrepare@5
-    displayName: Prepare analysis on SonarQube
-    inputs:
-      SonarQube: 'Sonar Qube 8.3 Facturador AEL'
-      scannerMode: 'MSBuild'
-      projectKey: 'AEL.Facturador.BFF:Quality'
-      projectName: 'AEL.Facturador.BFF:Quality'
-      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      extraProperties: |
-        sonar.scm.exclusions.disabled=true
-        sonar.verbose=true
-        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/coverage.opencover.xml
-        sonar.scanner.opts=-Xmx2048m
-        sonar.scm.provider=git
-        sonar.inclusions=**/*.cs
-        sonar.cpd.cross_project=false
-
-  - task: DotNetCoreCLI@2
-    displayName: Build project
-    inputs:
-      command: 'build'
-      projects: '**/AEL.Facturador.BFF.sln'
-      arguments: '--configuration Release --no-restore'
-
-  - task: PowerShell@2
-    displayName: 'Clean previous TestResults'
-    inputs:
-      targetType: 'inline'
-      script: 'Remove-Item "$(System.DefaultWorkingDirectory)/TestResults*" -Recurse -Force -ErrorAction SilentlyContinue'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Ejecutar pruebas unitarias con cobertura'
-    enabled: True
-    inputs:
-      command: 'test'
-      projects: '**/AEL.Facturador.BFF.Unittest.csproj'
-      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover,cobertura" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
-      publishTestResults: false
-
-  - task: PowerShell@2
-    displayName: 'Validar umbral de cobertura por capa'
-    inputs:
-      targetType: 'filePath'
-      filePath: '$(System.DefaultWorkingDirectory)/scripts/Validate-CoverageThresholds.ps1'
-      arguments: '-CoverageRoot "$(System.DefaultWorkingDirectory)/TestResults" -ApplicationThreshold 70 -InfrastructureThreshold 70 -ApiThreshold 70'
-
-  - task: CopyFiles@2
-    displayName: 'Copy Files to TestResults'
-    inputs:
-      Contents: '**/coverage.opencover.xml'
-      TargetFolder: '$(System.DefaultWorkingDirectory)/TestResults/'
-      flattenFolders: true
-
-  - task: reportgenerator@5
-    displayName: 'ReportGenerator'
-    enabled: true
-    inputs:
-      reports: '$(System.DefaultWorkingDirectory)/TestResults/**/coverage.opencover.xml'
-      targetdir: '$(Build.ArtifactStagingDirectory)/CodeCoverage'
-
-  - task: SonarQubeAnalyze@5
-    displayName: Run Code Analysis
-    inputs:
-      jdkversion: 'JAVA_HOME_21_X64'
-
-  - task: SonarQubePublish@5
-    displayName: Publish Quality Gate Result
-    inputs:
-      pollingTimeoutSec: 500
-
-  - task: sonar-buildbreaker@8
-    displayName: Break build on quality gate failure
-    inputs:
-      SonarQube: 'Sonar Qube 8.3 Facturador AEL'
-
-  - task: PostBuildCleanup@3
-    displayName: Clean Agent Directories
+Con Node.js 22.18+ o 24
+/src carpeta a analizar osea que sonar inclusion solo src
+project key AEL.Facturador.Portal:Quality
+No se si el workdir es AEL.Facturador.Portal
+lo de javascript.lcov no creo que se necesite o no se dime que necesito 
