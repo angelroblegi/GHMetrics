@@ -13,8 +13,7 @@ jobs:
     inputs:
       command: 'restore'
       projects: '**/AEL.PasarelaPagos.Funciones.slnx'
-      feedsToUse: 'config'
-      nugetConfigPath: 'Nuget/nuget.config'
+      feedsToUse: 'select'
 
   - task: SonarQubePrepare@5
     displayName: Prepare analysis on SonarQube
