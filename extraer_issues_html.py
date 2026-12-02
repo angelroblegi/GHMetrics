@@ -1,38 +1,43 @@
-"""Lista, en las 4 organizaciones de Azure DevOps, los pipelines que tienen 'QG' en el nombre y busca dentro de cada
-uno el project key de SonarQube.
+"""Inventario de pipelines de SonarQube (los que tienen 'QG' en el nombre) en las 4 organizaciones
+de Azure DevOps, con el project key de SonarQube de cada uno. Genera pipelines_qg.xlsx.
 
 Uso:
-    1. En la lista ORGANIZATIONS (más abajo) pon el PAT de cada organización, o déjalo en "xxxx"
-       y defínelo como variable de entorno AZDO_PAT_<ORGANIZACION> (ej. AZDO_PAT_AEL_NOMINA).
+    pip install requests openpyxl truststore
+    1. En la lista ORGANIZATIONS pon el PAT de cada organización, o déjalo en "xxxx" y defínelo
+       como variable de entorno AZDO_PAT_<ORGANIZACION> (ej. AZDO_PAT_AEL_NOMINA).
     2. python listar_pipelines_qg.py
 
-Opcional, para comprobar que el project key existe en SonarQube:
-    set SONAR_URL=https://tu-sonarqube   y   set SONAR_TOKEN=<token>
+SonarQube (opcional pero recomendado): al inicio del archivo, junto a ORGANIZATIONS, pon SONAR_URL
+y SONAR_TOKEN (o define las variables de entorno con esos nombres). Con la URL se agrega el enlace a cada proyecto; con el token
+también se consulta la API de SonarQube: se trae la lista de todos sus proyectos, se marca si el
+key de cada pipeline existe, su fecha de último análisis, y se agrega una hoja con los proyectos
+de SonarQube que ningún pipeline con QG usa. El token puede ser de
+usuario, con permiso de ver (Browse) los proyectos.
 
-El PAT de Azure DevOps necesita permisos de solo lectura: Build (Read), Project and Team (Read)
-y Code (Read) (para leer el YAML y las políticas de rama).
+Permisos del PAT (solo lectura): Build (Read), Project and Team (Read), Code (Read).
+Para pipelines con variables en grupos de variables, también Variable Groups (Read).
 
-Si aparece "CERTIFICATE_VERIFY_FAILED ... self-signed certificate in certificate chain":
-    pip install truststore        (el script lo usa solo si está instalado)
-
-Genera pipelines_qg.csv con una fila por pipeline. Los lista como están creados en Pipelines,
-estén o no como build validation. El project key se busca así:
-  - pipeline YAML: en el archivo YAML del repo (projectKey, cliProjectKey o sonar.projectKey)
-  - pipeline clásico: en los pasos de la definición
-  - si el valor es una variable $(nombre), se reemplaza con las variables del pipeline
-Si el YAML usa plantillas (template:) en otro archivo, el key puede no aparecer: queda marcado
-para revisarlo a mano.
+Cómo se busca el project key (columna origen_key dice cuál funcionó):
+  1. Pipeline YAML: archivo YAML del repo y las plantillas (template:) que estén en el mismo repo.
+  2. Pipeline clásico: pasos de la definición (tarea SonarQubePrepare, o comandos con
+     /k: o -Dsonar.projectKey), incluyendo grupos de tareas y el archivo sonar-project.properties
+     cuando la tarea usa un archivo de configuración.
+  3. Si nada de lo anterior lo da (por ejemplo, plantillas en otro repo): se leen los logs de la
+     última ejecución. El scanner imprime la dirección del análisis ".../dashboard?id=<KEY>".
+  4. Si el valor es una variable $(nombre), se reemplaza con las variables del pipeline y de sus
+     grupos de variables.
 """
 import base64
 import csv
 import os
+import posixpath
 import re
+from urllib.parse import quote, unquote
 
 import requests
 
-# En redes corporativas con inspección SSL, Python no confía en el certificado de la empresa.
-# truststore hace que use los certificados de Windows (donde ya está el de la empresa).
-# Instálalo una vez con:  pip install truststore
+# En redes corporativas con inspección SSL, truststore hace que Python use los certificados de
+# Windows. Es opcional:  pip install truststore
 try:
     import truststore
 
@@ -49,9 +54,18 @@ ORGANIZATIONS = [
     {"name": "AEL-Nomina", "pat": "xxxx"},
     {"name": "AEL-Transversales", "pat": "xxxx"},
 ]
+
+# SonarQube: con la URL se arma el enlace a cada proyecto; con el token además se consulta la API
+# (si el proyecto existe, su último análisis, y qué proyectos no usa ningún pipeline).
+SONAR_URL = "https://tu-sonarqube"
+SONAR_TOKEN = "xxxx"
+
 VERIFICAR_SSL = False  # False porque la red de la empresa re-firma los certificados; True para verificar
 FILTRO = "QG"  # texto que debe contener el nombre del pipeline, en cualquier parte y sin importar mayúsculas
 API = "7.1"
+MAX_LOGS = 60  # cuántos logs de la última ejecución se revisan como último recurso
+SALIDA_XLSX = "pipelines_qg.xlsx"
+SALIDA_CSV = "pipelines_qg.csv"
 
 if not VERIFICAR_SSL:
     import urllib3
@@ -61,6 +75,28 @@ if not VERIFICAR_SSL:
 # Organización que se está procesando (la cambia el bucle del final).
 base = ""
 headers = {}
+
+# Si dejaste el valor de ejemplo, SonarQube se toma como no configurado (también se pueden usar las
+# variables de entorno SONAR_URL y SONAR_TOKEN).
+SONAR_URL = (os.environ.get("SONAR_URL") or SONAR_URL).rstrip("/")
+SONAR_TOKEN = os.environ.get("SONAR_TOKEN") or SONAR_TOKEN
+if "tu-sonarqube" in SONAR_URL:
+    SONAR_URL = ""  # sin configurar: no se arma el enlace ni se consulta
+if SONAR_TOKEN == "xxxx":
+    SONAR_TOKEN = ""
+
+# projectKey / cliProjectKey en la tarea SonarQubePrepare, o -Dsonar.projectKey / /k: en comandos
+PATRONES_KEY = [
+    re.compile(r"(?im)^\s*-?\s*(?:projectKey|cliProjectKey)\s*:\s*['\"]?([^'\"\s#]+)"),
+    re.compile(r"(?i)sonar\.projectKey\s*[=:]\s*['\"]?([^\s'\"]+)"),
+    re.compile(r"(?i)/k:\s*['\"]?([^\s'\"]+)"),
+]
+PATRON_DASHBOARD = re.compile(r"dashboard\?id=([^\s&'\"<>]+)")
+PATRON_TEMPLATE = re.compile(r"(?im)^\s*-?\s*template\s*:\s*['\"]?([^\s'\"#]+)")
+
+
+def log(*args):
+    print(*args, flush=True)
 
 
 def usar_organizacion(org):
@@ -72,17 +108,6 @@ def usar_organizacion(org):
         pat = os.environ.get(clave) or os.environ["AZDO_PAT"]
     headers = {"Authorization": "Basic " + base64.b64encode(f":{pat}".encode()).decode()}
     base = f"https://dev.azure.com/{org['name']}"
-
-
-SONAR_URL = os.environ.get("SONAR_URL", "").rstrip("/")
-SONAR_TOKEN = os.environ.get("SONAR_TOKEN", "")
-
-# projectKey / cliProjectKey en la tarea SonarQubePrepare, o -Dsonar.projectKey / /k: en propiedades
-PATRONES_KEY = [
-    re.compile(r"(?im)^\s*-?\s*(?:projectKey|cliProjectKey)\s*:\s*['\"]?([^'\"\s#]+)"),
-    re.compile(r"(?i)sonar\.projectKey\s*[=:]\s*['\"]?([^\s'\"]+)"),
-    re.compile(r"(?i)/k:['\"]?([^\s'\"]+)"),
-]
 
 
 def get(url, params=None, extra_headers=None):
@@ -125,8 +150,9 @@ def build_validations(proyecto):
     return por_pipeline
 
 
+# ---------------------------------------------------------------- búsqueda del project key
 def resolver_variables(valor, variables):
-    """Reemplaza $(nombre) con el valor de las variables del pipeline, si existe."""
+    """Reemplaza $(nombre) con el valor de las variables, si existe."""
     def sustituir(m):
         v = (variables.get(m.group(1)) or {}).get("value")
         return v if v else m.group(0)
@@ -142,68 +168,237 @@ def key_en_texto(texto):
     return None
 
 
-def project_key(proyecto, definicion_id):
-    """Devuelve (project_key, origen). Abre la definición completa del pipeline."""
-    d = get(
-        f"{base}/{proyecto}/_apis/build/definitions/{definicion_id}", {"api-version": API}
-    ).json()
-    variables = d.get("variables") or {}
-    proceso = d.get("process") or {}
+def leer_archivo(proyecto, repo_id, ruta, rama):
+    """Contenido de un archivo del repo, o None si no se puede leer."""
+    try:
+        r = get(
+            f"{base}/{proyecto}/_apis/git/repositories/{repo_id}/items",
+            {
+                "path": ruta,
+                "includeContent": "true",
+                "versionDescriptor.version": rama,
+                "versionDescriptor.versionType": "branch",
+                "api-version": API,
+            },
+            {"Accept": "application/json"},
+        )
+    except requests.HTTPError:
+        return None
+    return r.json().get("content", "")
 
-    if proceso.get("yamlFilename"):  # pipeline YAML: se lee el archivo del repo
-        repo = d.get("repository") or {}
-        rama = (repo.get("defaultBranch") or "refs/heads/main").replace("refs/heads/", "")
-        try:
-            r = get(
-                f"{base}/{proyecto}/_apis/git/repositories/{repo['id']}/items",
-                {
-                    "path": proceso["yamlFilename"],
-                    "includeContent": "true",
-                    "versionDescriptor.version": rama,
-                    "versionDescriptor.versionType": "branch",
-                    "api-version": API,
-                },
-                {"Accept": "application/json"},
-            )
-        except requests.HTTPError as ex:
-            return None, f"no se pudo leer el YAML ({ex.response.status_code})"
-        texto = r.json().get("content", "")
-        key = key_en_texto(texto)
+
+def key_en_yaml(proyecto, repo_id, ruta, rama, vistos, nivel=0):
+    """Busca el key en el YAML y en las plantillas del mismo repo. Devuelve (key, origen)."""
+    ruta = ruta if ruta.startswith("/") else "/" + ruta
+    if ruta in vistos or nivel > 3:
+        return None, ""
+    vistos.add(ruta)
+    texto = leer_archivo(proyecto, repo_id, ruta, rama)
+    if texto is None:
+        return None, ""
+    key = key_en_texto(texto)
+    if key:
+        return key, "YAML" if nivel == 0 else "YAML (plantilla)"
+    for ref in PATRON_TEMPLATE.findall(texto):
+        if "@" in ref and not ref.endswith("@self"):
+            continue  # plantilla de otro repo: se resuelve con los logs
+        ref = ref.split("@")[0]
+        destino = ref if ref.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(ruta), ref))
+        key, origen = key_en_yaml(proyecto, repo_id, destino, rama, vistos, nivel + 1)
         if key:
-            return resolver_variables(key, variables), "YAML"
-        if re.search(r"(?im)^\s*-?\s*template\s*:", texto):
-            return None, "usa plantilla: revisar a mano"
-        return None, "no se encontró en el YAML"
+            return key, origen
+    return None, ""
 
-    # pipeline clásico: se recorren los pasos
+
+def pasos_clasicos(proceso):
     for fase in proceso.get("phases") or []:
-        for paso in fase.get("steps") or []:
-            entradas = paso.get("inputs") or {}
-            key = entradas.get("projectKey") or entradas.get("cliProjectKey")
-            if not key:
-                key = key_en_texto(" ".join(str(v) for v in entradas.values()))
+        yield from fase.get("steps") or []
+
+
+def key_en_entradas(entradas):
+    """Key en las entradas de un paso (tarea SonarQubePrepare, scripts, propiedades extra)."""
+    key = entradas.get("projectKey") or entradas.get("cliProjectKey")
+    if key:
+        return key
+    return key_en_texto(" ".join(str(v) for v in entradas.values()))
+
+
+def key_clasico(proyecto, d_completa, repo_id, rama, variables):
+    """Recorre los pasos del pipeline clásico. Devuelve (key, origen)."""
+    for paso in pasos_clasicos(d_completa.get("process") or {}):
+        entradas = paso.get("inputs") or {}
+        tarea = paso.get("task") or {}
+
+        if tarea.get("definitionType") == "metaTask":  # grupo de tareas
+            try:
+                grupo = get(
+                    f"{base}/{proyecto}/_apis/distributedtask/taskgroups/{tarea['id']}",
+                    {"api-version": API},
+                ).json()["value"][0]
+            except (requests.HTTPError, IndexError, KeyError):
+                continue
+            parametros = {**variables, **{k: {"value": str(v)} for k, v in entradas.items()}}
+            for interno in grupo.get("tasks") or []:
+                key = key_en_entradas(interno.get("inputs") or {})
+                if key:
+                    return resolver_variables(key, parametros), "clásico (grupo de tareas)"
+            continue
+
+        key = key_en_entradas(entradas)
+        if key:
+            return resolver_variables(key, variables), "clásico"
+
+        # tarea configurada con un archivo (sonar-project.properties) en el repo
+        if str(entradas.get("configMode", "")).lower() == "file" or entradas.get("configFile"):
+            archivo = entradas.get("configFile") or "sonar-project.properties"
+            texto = leer_archivo(proyecto, repo_id, "/" + archivo.lstrip("/"), rama)
+            key = key_en_texto(texto or "")
             if key:
-                return resolver_variables(key, variables), "clásico"
-    return None, "no se encontró en los pasos"
+                return resolver_variables(key, variables), "clásico (archivo de configuración)"
+    return None, ""
 
 
-def existe_en_sonarqube(key):
-    if not (SONAR_URL and SONAR_TOKEN and key) or "$(" in key:
-        return ""
-    r = requests.get(
-        f"{SONAR_URL}/api/projects/search",
-        params={"projects": key},
-        auth=(SONAR_TOKEN, ""),
-        timeout=60,
-        verify=VERIFICAR_SSL,
+def key_en_logs(proyecto, build_id):
+    """Último recurso: revisa los logs de la última ejecución."""
+    try:
+        logs = get(
+            f"{base}/{proyecto}/_apis/build/builds/{build_id}/logs", {"api-version": API}
+        ).json()["value"]
+    except requests.HTTPError:
+        return None
+    candidato = None
+    for lg in sorted(logs, key=lambda x: x["id"], reverse=True)[:MAX_LOGS]:
+        try:
+            texto = get(
+                f"{base}/{proyecto}/_apis/build/builds/{build_id}/logs/{lg['id']}",
+                {"api-version": API},
+                {"Accept": "text/plain"},
+            ).text
+        except requests.HTTPError:
+            continue
+        m = PATRON_DASHBOARD.search(texto)
+        if m:
+            return unquote(m.group(1))
+        candidato = candidato or key_en_texto(texto)
+    return candidato
+
+
+def project_key(proyecto, d):
+    """Devuelve (project_key, tipo_pipeline, origen)."""
+    completa = get(
+        f"{base}/{proyecto}/_apis/build/definitions/{d['id']}", {"api-version": API}
+    ).json()
+    variables = dict(completa.get("variables") or {})
+    for grupo in completa.get("variableGroups") or []:
+        variables.update(grupo.get("variables") or {})
+    proceso = completa.get("process") or {}
+    repo = completa.get("repository") or {}
+    rama = (repo.get("defaultBranch") or "refs/heads/main").replace("refs/heads/", "")
+
+    if proceso.get("yamlFilename"):
+        tipo = "YAML"
+        key, origen = key_en_yaml(proyecto, repo.get("id"), proceso["yamlFilename"], rama, set())
+    else:
+        tipo = "clásico"
+        key, origen = key_clasico(proyecto, completa, repo.get("id"), rama, variables)
+
+    if key:
+        return resolver_variables(key, variables), tipo, origen
+
+    ultima = d.get("latestCompletedBuild") or d.get("latestBuild")
+    if ultima:
+        key = key_en_logs(proyecto, ultima["id"])
+        if key:
+            return resolver_variables(key, variables), tipo, "log de la última ejecución"
+        return None, tipo, "no encontrado (ni en la definición ni en los logs)"
+    return None, tipo, "no encontrado y sin ejecuciones para revisar los logs"
+
+
+def sonar_get(ruta, params):
+    return requests.get(
+        f"{SONAR_URL}{ruta}", params=params, auth=(SONAR_TOKEN, ""), timeout=60, verify=VERIFICAR_SSL
     )
-    if r.status_code != 200:
-        return "error"
-    return "Sí" if r.json().get("components") else "No"
 
 
-def log(*args):
-    print(*args, flush=True)
+SONAR_PROYECTOS = None  # {key: nombre} de todos los proyectos de SonarQube, si se pudo consultar
+
+
+def cargar_proyectos_sonarqube():
+    """Consulta la API de SonarQube (api/components/search, proyectos) y guarda todos los keys."""
+    global SONAR_PROYECTOS
+    if not (SONAR_URL and SONAR_TOKEN):
+        log("SonarQube sin configurar (URL y token): no se consulta si existen los proyectos.")
+        return
+    log(f"\nConsultando proyectos en SonarQube ({SONAR_URL}) ...")
+    proyectos_sonar, pagina = {}, 1
+    try:
+        while True:
+            r = sonar_get("/api/components/search", {"qualifiers": "TRK", "ps": 500, "p": pagina})
+            if r.status_code != 200:
+                log(f"    SonarQube respondió {r.status_code}: {r.text[:200]}. Se consultará proyecto por proyecto.")
+                return
+            datos = r.json()
+            for c in datos.get("components", []):
+                proyectos_sonar[c["key"]] = c.get("name", "")
+            if pagina * 500 >= datos["paging"]["total"] or pagina >= 20:
+                break
+            pagina += 1
+    except requests.RequestException as ex:
+        log(f"    No se pudo conectar con SonarQube: {ex}")
+        return
+    SONAR_PROYECTOS = proyectos_sonar
+    log(f"    {len(proyectos_sonar)} proyectos en SonarQube")
+
+
+def consulta_sonarqube(key):
+    """Devuelve (existe, ultimo_analisis, enlace) del project key en SonarQube."""
+    if not key or "$(" in key or not SONAR_URL:
+        return "", "", ""
+    enlace = f"{SONAR_URL}/dashboard?id={quote(key, safe='')}"
+    if not SONAR_TOKEN:
+        return "", "", enlace
+    if SONAR_PROYECTOS is not None and key not in SONAR_PROYECTOS:
+        return "No", "", enlace
+    try:
+        r = sonar_get("/api/components/show", {"component": key})
+    except requests.RequestException:
+        return "error de conexión", "", enlace
+    if r.status_code == 200:
+        analisis = (r.json().get("component") or {}).get("analysisDate", "")
+        return "Sí", analisis[:10], enlace
+    if r.status_code == 404:
+        return "No", "", enlace
+    if r.status_code in (401, 403):
+        return "sin permiso (revisa el token)", "", enlace
+    return f"error {r.status_code}", "", enlace
+
+
+# ---------------------------------------------------------------- recorrido
+def fila(org, p, d, validaciones):
+    pols = [x for x in validaciones.get(d["id"], []) if x.get("isEnabled")]
+    ultimo = d.get("latestBuild") or {}
+    key, tipo, origen = project_key(p["name"], d)
+    existe, analisis, enlace_sonar = consulta_sonarqube(key)
+    return {
+        "organizacion": org,
+        "proyecto": p["name"],
+        "pipeline": d["name"],
+        "qg_como_palabra": "Sí" if re.search(rf"(?<![A-Za-z]){re.escape(FILTRO)}(?![A-Za-z])", d["name"], re.I) else "No",
+        "tipo": tipo,
+        "carpeta": d.get("path"),
+        "repositorio": (d.get("repository") or {}).get("name"),
+        "sonar_project_key": key or "",
+        "origen_key": origen,
+        "existe_en_sonarqube": existe,
+        "ultimo_analisis_sonarqube": analisis,
+        "link_sonarqube": enlace_sonar,
+        "estado_definicion": d.get("queueStatus"),
+        "ultimo_resultado": ultimo.get("result") or ultimo.get("status"),
+        "ultima_ejecucion": ultimo.get("finishTime") or ultimo.get("queueTime"),
+        "es_build_validation": "Sí" if pols else "No",
+        "bloqueante": "Sí" if any(x.get("isBlocking") for x in pols) else "No",
+        "url": d["_links"]["web"]["href"],
+    }
 
 
 def procesar_organizacion(org):
@@ -224,49 +419,120 @@ def procesar_organizacion(org):
         for d in coinciden:
             try:
                 f = fila(org["name"], p, d, validaciones)
-            except requests.HTTPError as ex:
-                log(f"    {d['name']}: error {ex.response.status_code}, se omite")
+            except requests.RequestException as ex:
+                log(f"    {d['name']}: error {ex}, se omite")
                 continue
-            log(f"    - {d['name']} -> key: {f['sonar_project_key'] or '(no encontrado)'}")
+            log(f"    - {d['name']} ({f['tipo']}) -> key: {f['sonar_project_key'] or '(no encontrado)'} [{f['origen_key']}]")
             yield f
 
 
-def fila(org, p, d, validaciones):
-    pols = [x for x in validaciones.get(d["id"], []) if x.get("isEnabled")]
-    ultimo = d.get("latestBuild") or {}
-    key, origen = project_key(p["name"], d["id"])
-    return {
-            "organizacion": org,
-            "proyecto": p["name"],
-            "pipeline": d["name"],
-            "qg_como_palabra": "Sí" if re.search(rf"(?<![A-Za-z]){re.escape(FILTRO)}(?![A-Za-z])", d["name"], re.I) else "No",
-            "carpeta": d.get("path"),
-            "repositorio": (d.get("repository") or {}).get("name"),
-            "sonar_project_key": key or "",
-            "origen_key": origen,
-            "existe_en_sonarqube": existe_en_sonarqube(key),
-            "estado_definicion": d.get("queueStatus"),
-            "ultimo_resultado": ultimo.get("result") or ultimo.get("status"),
-            "ultima_ejecucion": ultimo.get("finishTime") or ultimo.get("queueTime"),
-            "es_build_validation": "Sí" if pols else "No",
-            "bloqueante": "Sí" if any(x.get("isBlocking") for x in pols) else "No",
-            "url": d["_links"]["web"]["href"],
-    }
+# ---------------------------------------------------------------- salida
+def guardar_excel(filas):
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    columnas = list(filas[0].keys())
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Pipelines QG"
+    ws.append(columnas)
+    for f in filas:
+        ws.append([f[c] if f[c] != "" else None for c in columnas])
+
+    relleno = PatternFill("solid", fgColor="0F2A3D")
+    for celda in ws[1]:
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = relleno
+        celda.alignment = Alignment(vertical="center")
+    for nombre in ("url", "link_sonarqube"):  # columnas de enlaces
+        col = columnas.index(nombre) + 1
+        for fila_xl in range(2, ws.max_row + 1):
+            celda = ws.cell(row=fila_xl, column=col)
+            if celda.value:
+                celda.hyperlink = celda.value
+                celda.font = Font(color="0563C1", underline="single")
+    for i, c in enumerate(columnas, 1):
+        ancho = max(len(str(c)), *(len(str(f[c] or "")) for f in filas))
+        ws.column_dimensions[get_column_letter(i)].width = min(ancho + 2, 60)
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+
+    # hoja de resumen con fórmulas, para que se actualice si editas la primera hoja
+    rs = wb.create_sheet("Resumen")
+    rs.append(["organizacion", "pipelines", "con project key", "sin project key", "build validation", "existen en SonarQube"])
+    letra = {c: get_column_letter(i) for i, c in enumerate(columnas, 1)}
+    rango = lambda c: f"'Pipelines QG'!${letra[c]}$2:${letra[c]}${ws.max_row}"
+    organizaciones = list(dict.fromkeys(f["organizacion"] for f in filas))
+    for n, org in enumerate(organizaciones, 2):
+        o = f"$A{n}"
+        rs.append([
+            org,
+            f'=COUNTIF({rango("organizacion")},{o})',
+            f'=COUNTIFS({rango("organizacion")},{o},{rango("sonar_project_key")},"<>")',
+            f'=B{n}-C{n}',
+            f'=COUNTIFS({rango("organizacion")},{o},{rango("es_build_validation")},"Sí")',
+            f'=COUNTIFS({rango("organizacion")},{o},{rango("existe_en_sonarqube")},"Sí")',
+        ])
+    ultima = len(organizaciones) + 1
+    rs.append(["Total"] + [f"=SUM({get_column_letter(c)}2:{get_column_letter(c)}{ultima})" for c in range(2, 7)])
+    for fila_xl in (1, ultima + 1):
+        for celda in rs[fila_xl]:
+            celda.font = Font(bold=True, color="FFFFFF" if fila_xl == 1 else "000000")
+            if fila_xl == 1:
+                celda.fill = relleno
+    for i in range(1, 7):
+        rs.column_dimensions[get_column_letter(i)].width = 24
+
+    if SONAR_PROYECTOS is not None:  # proyectos de SonarQube que ningún pipeline con QG usa
+        usados = {f["sonar_project_key"] for f in filas if f["sonar_project_key"]}
+        sp = wb.create_sheet("SonarQube sin pipeline")
+        sp.append(["sonar_project_key", "nombre", "link_sonarqube"])
+        for key, nombre in sorted(SONAR_PROYECTOS.items()):
+            if key not in usados:
+                sp.append([key, nombre, f"{SONAR_URL}/dashboard?id={quote(key, safe='')}"])
+        for celda in sp[1]:
+            celda.font = Font(bold=True, color="FFFFFF")
+            celda.fill = relleno
+        for fila_xl in range(2, sp.max_row + 1):
+            c = sp.cell(row=fila_xl, column=3)
+            c.hyperlink = c.value
+            c.font = Font(color="0563C1", underline="single")
+        for col, ancho in zip("ABC", (45, 45, 70)):
+            sp.column_dimensions[col].width = ancho
+        sp.freeze_panes = "A2"
+        sp.auto_filter.ref = sp.dimensions
+        rs.append([])
+        rs.append(["Proyectos de SonarQube sin pipeline con QG", f"=COUNTA('SonarQube sin pipeline'!A2:A{max(sp.max_row, 2)})"])
+    wb.save(SALIDA_XLSX)
 
 
-filas = []
-log("Iniciando...")
-for org in ORGANIZATIONS:
+def guardar(filas):
+    if not filas:
+        log("No se encontró ningún pipeline; no se genera archivo.")
+        return
     try:
-        filas.extend(procesar_organizacion(org))
-    except requests.RequestException as ex:
-        log(f"Organización {org['name']}: error de conexión o permisos: {ex}. Revisa el nombre, el PAT y la red.")
+        guardar_excel(filas)
+        log(f"\nExcel generado: {SALIDA_XLSX}")
+    except ImportError:
+        with open(SALIDA_CSV, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=filas[0].keys())
+            w.writeheader()
+            w.writerows(filas)
+        log(f"\nNo está instalado openpyxl (pip install openpyxl). Se generó {SALIDA_CSV} en su lugar.")
+    sin_key = sum(1 for x in filas if not x["sonar_project_key"])
+    log(f"{len(filas)} pipelines con '{FILTRO}' en el nombre, {sin_key} sin project key encontrado")
 
-with open("pipelines_qg.csv", "w", newline="", encoding="utf-8-sig") as f:
-    w = csv.DictWriter(f, fieldnames=filas[0].keys() if filas else ["organizacion"])
-    w.writeheader()
-    w.writerows(filas)
 
-sin_key = sum(1 for x in filas if not x["sonar_project_key"])
-log(f"\n{len(filas)} pipelines con '{FILTRO}' en el nombre -> pipelines_qg.csv")
-log(f"{sin_key} sin project key encontrado (ver columna origen_key)")
+if __name__ == "__main__":
+    filas = []
+    log("Iniciando...")
+    cargar_proyectos_sonarqube()
+    try:
+        for org in ORGANIZATIONS:
+            try:
+                filas.extend(procesar_organizacion(org))
+            except requests.RequestException as ex:
+                log(f"Organización {org['name']}: error de conexión o permisos: {ex}. Revisa el nombre, el PAT y la red.")
+    finally:  # si lo interrumpes con Ctrl+C, igual guarda lo que alcanzó a leer
+        guardar(filas)
