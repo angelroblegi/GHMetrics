@@ -202,14 +202,33 @@ def existe_en_sonarqube(key):
     return "Sí" if r.json().get("components") else "No"
 
 
+def log(*args):
+    print(*args, flush=True)
+
+
 def procesar_organizacion(org):
     usar_organizacion(org)
-    for p in proyectos():
-        validaciones = build_validations(p["name"])
-        for d in definiciones(p["name"]):
-            if FILTRO.lower() not in d["name"].lower():
+    log(f"\n=== Organización {org['name']} ===")
+    lista = list(proyectos())
+    log(f"{len(lista)} proyectos")
+    for i, p in enumerate(lista, 1):
+        log(f"[{i}/{len(lista)}] Proyecto {p['name']} ...")
+        try:
+            validaciones = build_validations(p["name"])
+            definiciones_proyecto = list(definiciones(p["name"]))
+        except requests.HTTPError as ex:
+            log(f"    sin acceso o error {ex.response.status_code}, se omite")
+            continue
+        coinciden = [d for d in definiciones_proyecto if FILTRO.lower() in d["name"].lower()]
+        log(f"    {len(definiciones_proyecto)} pipelines, {len(coinciden)} con '{FILTRO}'")
+        for d in coinciden:
+            try:
+                f = fila(org["name"], p, d, validaciones)
+            except requests.HTTPError as ex:
+                log(f"    {d['name']}: error {ex.response.status_code}, se omite")
                 continue
-            yield fila(org["name"], p, d, validaciones)
+            log(f"    - {d['name']} -> key: {f['sonar_project_key'] or '(no encontrado)'}")
+            yield f
 
 
 def fila(org, p, d, validaciones):
@@ -236,11 +255,12 @@ def fila(org, p, d, validaciones):
 
 
 filas = []
+log("Iniciando...")
 for org in ORGANIZATIONS:
     try:
         filas.extend(procesar_organizacion(org))
-    except requests.HTTPError as ex:
-        print(f"Organización {org['name']}: error {ex.response.status_code} ({ex.request.url}). Revisa el nombre y el PAT.")
+    except requests.RequestException as ex:
+        log(f"Organización {org['name']}: error de conexión o permisos: {ex}. Revisa el nombre, el PAT y la red.")
 
 with open("pipelines_qg.csv", "w", newline="", encoding="utf-8-sig") as f:
     w = csv.DictWriter(f, fieldnames=filas[0].keys() if filas else ["organizacion"])
@@ -248,5 +268,5 @@ with open("pipelines_qg.csv", "w", newline="", encoding="utf-8-sig") as f:
     w.writerows(filas)
 
 sin_key = sum(1 for x in filas if not x["sonar_project_key"])
-print(f"{len(filas)} pipelines con '{FILTRO}' en el nombre -> pipelines_qg.csv")
-print(f"{sin_key} sin project key encontrado (ver columna origen_key)")
+log(f"\n{len(filas)} pipelines con '{FILTRO}' en el nombre -> pipelines_qg.csv")
+log(f"{sin_key} sin project key encontrado (ver columna origen_key)")
