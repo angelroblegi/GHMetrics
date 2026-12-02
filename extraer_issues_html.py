@@ -430,30 +430,35 @@ def cargar_proyectos_sonarqube():
 
 
 def consulta_sonarqube(key):
-    """Devuelve (existe, ultimo_analisis, enlace) del project key en SonarQube."""
+    """Consulta a la API de SonarQube si el project key existe. Devuelve (existe, ultimo_analisis, enlace).
+
+    Nunca se da por existente un key sin consultarlo: el resultado es "Sí" solo si la API lo confirma;
+    si no se pudo consultar, lo dice."""
     if not key:
         return "", "", ""
     if sin_resolver(key):
         return "key sin resolver (variable)", "", ""
     if not SONAR_URL:
-        return "", "", ""
-    enlace = f"{SONAR_URL}/dashboard?id={quote(key, safe='')}"
+        return "no consultado (falta SONAR_URL)", "", ""
     if not SONAR_TOKEN:
-        return "", "", enlace
-    if SONAR_PROYECTOS is not None and key not in SONAR_PROYECTOS:
-        return "No", "", enlace
+        return "no consultado (falta SONAR_TOKEN)", "", ""
     try:
         r = sonar_get("/api/components/show", {"component": key})
     except requests.RequestException:
-        return "error de conexión", "", enlace
+        return "no consultado (error de conexión)", "", ""
     if r.status_code == 200:
-        analisis = (r.json().get("component") or {}).get("analysisDate", "")
-        return "Sí", analisis[:10], enlace
+        comp = r.json().get("component") or {}
+        if comp.get("qualifier") not in (None, "TRK"):
+            return f"No (ese key es de tipo {comp.get('qualifier')}, no un proyecto)", "", ""
+        enlace = f"{SONAR_URL}/dashboard?id={quote(key, safe='')}"
+        return "Sí", (comp.get("analysisDate") or "")[:10], enlace
     if r.status_code == 404:
-        return "No", "", enlace
+        # puede que el key esté escrito distinto (mayúsculas/minúsculas) en SonarQube
+        parecido = next((k for k in (SONAR_PROYECTOS or {}) if k.lower() == key.lower()), None)
+        return (f"No (en SonarQube existe como {parecido})" if parecido else "No"), "", ""
     if r.status_code in (401, 403):
-        return "sin permiso (revisa el token)", "", enlace
-    return f"error {r.status_code}", "", enlace
+        return "no consultado (token sin permiso)", "", ""
+    return f"no consultado (error {r.status_code})", "", ""
 
 
 # ---------------------------------------------------------------- recorrido
@@ -506,7 +511,7 @@ def procesar_organizacion(org):
             except requests.RequestException as ex:
                 log(f"    {d['name']}: error {ex}, se omite")
                 continue
-            log(f"    - {d['name']} ({f['tipo']}) -> key: {f['sonar_project_key'] or '(no encontrado)'} [{f['origen_key']}]")
+            log(f"    - {d['name']} ({f['tipo']}) -> key: {f['sonar_project_key'] or '(no encontrado)'} [{f['origen_key']}] | en SonarQube: {f['existe_en_sonarqube'] or '-'}")
             yield f
 
 
@@ -544,7 +549,7 @@ def guardar_excel(filas):
 
     # hoja de resumen con fórmulas, para que se actualice si editas la primera hoja
     rs = wb.create_sheet("Resumen")
-    rs.append(["organizacion", "pipelines", "con project key", "sin project key", "build validation", "existen en SonarQube"])
+    rs.append(["organizacion", "pipelines", "con project key", "sin project key", "build validation", "existen en SonarQube", "no existen en SonarQube"])
     letra = {c: get_column_letter(i) for i, c in enumerate(columnas, 1)}
     rango = lambda c: f"'Pipelines QG'!${letra[c]}$2:${letra[c]}${ws.max_row}"
     organizaciones = list(dict.fromkeys(f["organizacion"] for f in filas))
@@ -553,19 +558,20 @@ def guardar_excel(filas):
         rs.append([
             org,
             f'=COUNTIF({rango("organizacion")},{o})',
-            f'=COUNTIFS({rango("organizacion")},{o},{rango("sonar_project_key")},"<>")',
+            f'=COUNTIFS({rango("organizacion")},{o},{rango("sonar_project_key")},"<>",{rango("existe_en_sonarqube")},"<>key sin resolver*")',
             f'=B{n}-C{n}',
             f'=COUNTIFS({rango("organizacion")},{o},{rango("es_build_validation")},"Sí")',
             f'=COUNTIFS({rango("organizacion")},{o},{rango("existe_en_sonarqube")},"Sí")',
+            f'=COUNTIFS({rango("organizacion")},{o},{rango("existe_en_sonarqube")},"No*")',
         ])
     ultima = len(organizaciones) + 1
-    rs.append(["Total"] + [f"=SUM({get_column_letter(c)}2:{get_column_letter(c)}{ultima})" for c in range(2, 7)])
+    rs.append(["Total"] + [f"=SUM({get_column_letter(c)}2:{get_column_letter(c)}{ultima})" for c in range(2, 8)])
     for fila_xl in (1, ultima + 1):
         for celda in rs[fila_xl]:
             celda.font = Font(bold=True, color="FFFFFF" if fila_xl == 1 else "000000")
             if fila_xl == 1:
                 celda.fill = relleno
-    for i in range(1, 7):
+    for i in range(1, 8):
         rs.column_dimensions[get_column_letter(i)].width = 24
 
     if SONAR_PROYECTOS is not None:  # proyectos de SonarQube que ningún pipeline con QG usa
