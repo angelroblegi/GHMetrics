@@ -28,7 +28,7 @@ jobs:
       projectName: 'AEL.Exportador.API:Quality'
       projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
       extraProperties: |
-        sonar.cs.opencover.reportsPaths=$(Build.SourcesDirectory)/AEL.Exportador.API/coverage.opencover.xml
+        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/coverage.opencover.xml
         sonar.parallel=true
         sonar.parallel.maxThreads=4
         sonar.scanner.opts=-Xmx2048m
@@ -41,13 +41,33 @@ jobs:
       projects: '$(Build.SourcesDirectory)/AEL.Exportador.API/AEL.Exportador.API.sln'
       arguments: '--configuration Release --no-restore'
 
+  - task: PowerShell@2
+    displayName: 'Agregar coverlet.collector'
+    inputs:
+      targetType: 'inline'
+      script: 'dotnet add "$(Build.SourcesDirectory)/AEL.Exportador.API/AEL.Exportador.API.Tests/AEL.Exportador.API.Tests.csproj" package coverlet.collector --version 6.0.4'
+
+  - task: PowerShell@2
+    displayName: 'Clean previous TestResults'
+    inputs:
+      targetType: 'inline'
+      script: 'Remove-Item "$(System.DefaultWorkingDirectory)/TestResults*" -Recurse -Force -ErrorAction SilentlyContinue'
+
   - task: DotNetCoreCLI@2
     displayName: 'Ejecutar pruebas unitarias con cobertura'
     enabled: True
     inputs:
       command: 'test'
       projects: '$(Build.SourcesDirectory)/AEL.Exportador.API/AEL.Exportador.API.Tests/AEL.Exportador.API.Tests.csproj'
-      arguments: '--configuration Release /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=$(Build.SourcesDirectory)/AEL.Exportador.API/coverage.opencover.xml'
+      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
+      publishTestResults: false
+
+  - task: CopyFiles@2
+    displayName: 'Copy Files to TestResults'
+    inputs:
+      Contents: '**/coverage.opencover.xml'
+      TargetFolder: '$(System.DefaultWorkingDirectory)/TestResults/'
+      flattenFolders: true
 
   - task: SonarQubeAnalyze@5
     displayName: Run Code Analysis
