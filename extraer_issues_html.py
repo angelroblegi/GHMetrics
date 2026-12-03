@@ -1,68 +1,71 @@
-name: $(date:yyyyMMdd)$(rev:.r)
-jobs:
-- job: Job_1
-  displayName: Agent job 1
-  pool:
-    name: DEV
-  steps:
-  - checkout: self
-    clean: true
-
-  - task: NuGetAuthenticate@1
-    inputs:
-      nuGetServiceConnections: 'Feed_Transversales_Auditoria'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Restore NuGet Packages'
-    inputs:
-      command: 'restore'
-      projects: 'AEL.Exportador.Function/AEL.Exportador.Function.slnx'
-      feedsToUse: 'select'
-
-  - task: SonarQubePrepare@5
-    displayName: Prepare analysis on SonarQube
-    inputs:
-      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
-      scannerMode: 'MSBuild'
-      projectKey: 'AEL.Exportador.Function:Quality'
-      projectName: 'AEL.Exportador.Function:Quality'
-      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      extraProperties: |
-        sonar.cs.opencover.reportsPaths=$(Build.SourcesDirectory)/AEL.Exportador.Function/coverage.opencover.xml
-        sonar.parallel=true
-        sonar.parallel.maxThreads=4
-        sonar.scanner.opts=-Xmx2048m
-        sonar.scm.provider=git
-
-  - task: DotNetCoreCLI@2
-    displayName: Build project
-    inputs:
-      command: 'build'
-      projects: '$(Build.SourcesDirectory)/AEL.Exportador.Function/AEL.Exportador.Function.slnx'
-      arguments: '--configuration Release --no-restore'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Ejecutar pruebas unitarias con cobertura'
-    enabled: True
-    inputs:
-      command: 'test'
-      projects: '**/AEL.Exportador.Function.Tests.csproj'
-      arguments: '--configuration Release /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=$(Build.SourcesDirectory)/AEL.Exportador.Function/coverage.opencover.xml'
-
-  - task: SonarQubeAnalyze@5
-    displayName: Run Code Analysis
-    inputs:
-      jdkversion: 'JAVA_HOME_21_X64'
-
-  - task: SonarQubePublish@5
-    displayName: Publish Quality Gate Result
-    inputs:
-      pollingTimeoutSec: 500
-
-  - task: sonar-buildbreaker@8
-    displayName: Break build on quality gate failure
-    inputs:
-      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
-
-  - task: PostBuildCleanup@3
-    displayName: Clean Agent Directories
+2026-12-03T12:23:56.3469281Z ##[section]Starting: Ejecutar pruebas unitarias con cobertura
+2026-12-03T12:23:56.3524837Z ==============================================================================
+2026-12-03T12:23:56.3525077Z Task         : .NET Core
+2026-12-03T12:23:56.3525201Z Description  : Build, test, package, or publish a dotnet application, or run a custom dotnet command
+2026-12-03T12:23:56.3525386Z Version      : 2.281.1
+2026-12-03T12:23:56.3525508Z Author       : Microsoft Corporation
+2026-12-03T12:23:56.3525633Z Help         : https://docs.microsoft.com/azure/devops/pipelines/tasks/build/dotnet-core-cli
+2026-12-03T12:23:56.3525923Z ==============================================================================
+2026-12-03T12:23:57.3029400Z [command]C:\WINDOWS\system32\chcp.com 65001
+2026-12-03T12:23:57.3995340Z Active code page: 65001
+2026-12-03T12:23:57.4237308Z Info: .NET Core SDK/runtime 2.2 and 3.0 are now End of Life(EOL) and have been removed from all hosted agents. If you're using these SDK/runtimes on hosted agents, kindly upgrade to newer versions which are not EOL, or else use UseDotNet task to install the required version.
+2026-12-03T12:23:58.6464605Z [command]"C:\Program Files\dotnet\dotnet.exe" test C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function.Tests\AEL.Exportador.Function.Tests.csproj --logger trx --results-directory C:\AG\dev\d_9\_work\_temp --configuration Release /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=C:\AG\dev\d_9\_work\143\s/AEL.Exportador.Function/coverage.opencover.xml
+2026-12-03T12:23:59.9873504Z   Determining projects to restore...
+2026-12-03T12:24:06.2295515Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function.Tests\AEL.Exportador.Function.Tests.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/DEV-TERCERIZADAS/nuget/v3/index.json.
+2026-12-03T12:24:06.2297571Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/DEV-TERCERIZADAS/nuget/v3/index.json. [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function.Tests\AEL.Exportador.Function.Tests.csproj]
+2026-12-03T12:24:06.4822685Z   Restored C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj (in 5,87 sec).
+2026-12-03T12:24:06.8527753Z   Restored C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function.Tests\AEL.Exportador.Function.Tests.csproj (in 6,32 sec).
+2026-12-03T12:24:07.4456432Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function.Tests\AEL.Exportador.Function.Tests.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/DEV-TERCERIZADAS/nuget/v3/index.json.
+2026-12-03T12:24:07.6292653Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/DEV-TERCERIZADAS/nuget/v3/index.json.
+2026-12-03T12:24:09.9472577Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Program.cs(1,1): warning S3776: Refactor this top-level file to reduce its Cognitive Complexity from 24 to the 15 allowed. (https://rules.sonarsource.com/csharp/RSPEC-3776) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9473602Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(106,30): warning S3459: Remove unassigned auto-property 'ExtraccionId', or set its value. (https://rules.sonarsource.com/csharp/RSPEC-3459) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9474445Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(107,30): warning S3459: Remove unassigned auto-property 'TotalRegistros', or set its value. (https://rules.sonarsource.com/csharp/RSPEC-3459) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9479016Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(108,43): warning S3459: Remove unassigned auto-property 'Registros', or set its value. (https://rules.sonarsource.com/csharp/RSPEC-3459) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9479604Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(109,31): warning S3459: Remove unassigned auto-property 'SiguienteCursor', or set its value. (https://rules.sonarsource.com/csharp/RSPEC-3459) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9480155Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(110,30): warning S3459: Remove unassigned auto-property 'HayMas', or set its value. (https://rules.sonarsource.com/csharp/RSPEC-3459) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9481123Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(106,50): warning S1144: Remove the unused private set accessor in property 'ExtraccionId'. (https://rules.sonarsource.com/csharp/RSPEC-1144) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9481861Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(107,52): warning S1144: Remove the unused private set accessor in property 'TotalRegistros'. (https://rules.sonarsource.com/csharp/RSPEC-1144) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9483107Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(108,60): warning S1144: Remove the unused private set accessor in property 'Registros'. (https://rules.sonarsource.com/csharp/RSPEC-1144) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9483649Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(109,54): warning S1144: Remove the unused private set accessor in property 'SiguienteCursor'. (https://rules.sonarsource.com/csharp/RSPEC-1144) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9492367Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(110,44): warning S1144: Remove the unused private set accessor in property 'HayMas'. (https://rules.sonarsource.com/csharp/RSPEC-1144) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9494497Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ExportApiClient.cs(13,48): warning S3776: Refactor this method to reduce its Cognitive Complexity from 16 to the 15 allowed. (https://rules.sonarsource.com/csharp/RSPEC-3776) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9495170Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\BlobExportStorage.cs(24,17): warning S6667: Logging in a catch clause should pass the caught exception as a parameter. (https://rules.sonarsource.com/csharp/RSPEC-6667) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9495713Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Configuration\ArchivoConfig.cs(22,17): warning S3776: Refactor this method to reduce its Cognitive Complexity from 24 to the 15 allowed. (https://rules.sonarsource.com/csharp/RSPEC-3776) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9496275Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\BlobExportStorage.cs(109,28): warning S3776: Refactor this method to reduce its Cognitive Complexity from 22 to the 15 allowed. (https://rules.sonarsource.com/csharp/RSPEC-3776) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9497865Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ArchivoWriter.cs(25,19): warning S3776: Refactor this method to reduce its Cognitive Complexity from 38 to the 15 allowed. (https://rules.sonarsource.com/csharp/RSPEC-3776) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9498474Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\obj\Release\net8.0\Microsoft.Azure.Functions.Worker.Sdk.Generators\Microsoft.Azure.Functions.Worker.Sdk.Generators.FunctionExecutorGenerator\GeneratedFunctionExecutor.g.cs(39,17): warning S3626: Remove this redundant jump. (https://rules.sonarsource.com/csharp/RSPEC-3626) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9499182Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\obj\Release\net8.0\Microsoft.Azure.Functions.Worker.Sdk.Generators\Microsoft.Azure.Functions.Worker.Sdk.Generators.FunctionMetadataProviderGenerator\GeneratedFunctionMetadataProvider.g.cs(37,37): warning S6580: Use a format provider when parsing date and time. (https://rules.sonarsource.com/csharp/RSPEC-6580) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9499803Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\BlobExportStorage.cs(164,13): warning S108: Either remove or fill this block of code. (https://rules.sonarsource.com/csharp/RSPEC-108) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9501516Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Services\ArchivoWriter.cs(25,19): warning S2325: Make 'FormatRecord' a static method. (https://rules.sonarsource.com/csharp/RSPEC-2325) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9502061Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Configuration\ArchivoConfig.cs(25,14): warning S6444: Pass a timeout to limit the execution time. (https://rules.sonarsource.com/csharp/RSPEC-6444) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9502579Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Configuration\ArchivoConfig.cs(26,14): warning S6444: Pass a timeout to limit the execution time. (https://rules.sonarsource.com/csharp/RSPEC-6444) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9503088Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Program.cs(28,25): warning S3267: Loop should be simplified by calling Select(archivo => archivo.ScheduleSetting)) (https://rules.sonarsource.com/csharp/RSPEC-3267) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9503591Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Program.cs(40,58): warning S1075: Remove this hardcoded path-delimiter. (https://rules.sonarsource.com/csharp/RSPEC-1075) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9504090Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Program.cs(19,59): warning S6966: Await ReadAllTextAsync instead. (https://rules.sonarsource.com/csharp/RSPEC-6966) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:09.9504554Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\Program.cs(84,1): warning S6966: Await RunAsync instead. (https://rules.sonarsource.com/csharp/RSPEC-6966) [C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\AEL.Exportador.Function.csproj]
+2026-12-03T12:24:10.6550947Z   Determining projects to restore...
+2026-12-03T12:24:10.7511336Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\obj\Release\net8.0\WorkerExtensions\WorkerExtensions.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/DEV-TERCERIZADAS/nuget/v3/index.json.
+2026-12-03T12:24:10.7523442Z   All projects are up-to-date for restore.
+2026-12-03T12:24:10.8437554Z C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\obj\Release\net8.0\WorkerExtensions\WorkerExtensions.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/DEV-TERCERIZADAS/nuget/v3/index.json.
+2026-12-03T12:24:11.8172363Z   WorkerExtensions -> C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\obj\Release\net8.0\WorkerExtensions\bin\Release\net8.0\Microsoft.Azure.Functions.Worker.Extensions.dll
+2026-12-03T12:24:11.8812451Z   Sonar: (WorkerExtensions.csproj) Project processed successfully
+2026-12-03T12:24:14.0780126Z   AEL.Exportador.Function -> C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function\bin\Release\net8.0\AEL.Exportador.Function.dll
+2026-12-03T12:24:14.0937480Z   Sonar: (AEL.Exportador.Function.csproj) Project processed successfully
+2026-12-03T12:24:16.4193953Z   AEL.Exportador.Function.Tests -> C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function.Tests\bin\Release\net8.0\AEL.Exportador.Function.Tests.dll
+2026-12-03T12:24:16.4480109Z   Sonar: (AEL.Exportador.Function.Tests.csproj) Project processed successfully
+2026-12-03T12:24:16.4581333Z Test run for C:\AG\dev\d_9\_work\143\s\AEL.Exportador.Function.Tests\bin\Release\net8.0\AEL.Exportador.Function.Tests.dll (.NETCoreApp,Version=v8.0)
+2026-12-03T12:24:17.3075851Z A total of 1 test files matched the specified pattern.
+2026-12-03T12:24:21.2217099Z Results File: C:\AG\dev\d_9\_work\_temp\admin***tfs_HIROSHIMA02S_2026-12-03_07_24_21_net8.0.trx
+2026-12-03T12:24:21.2218074Z 
+2026-12-03T12:24:21.2294666Z Passed!  - Failed:     0, Passed:     5, Skipped:     0, Total:     5, Duration: 363 ms - AEL.Exportador.Function.Tests.dll (net8.0)
+2026-12-03T12:24:21.3946823Z 
+2026-12-03T12:24:24.9472045Z Result Attachments will be stored in LogStore
+2026-12-03T12:24:25.0509575Z Run Attachments will be stored in LogStore
+2026-12-03T12:24:25.6982969Z Info: Azure Pipelines hosted agents have been updated and now contain .Net 5.x SDK/Runtime along with the older .Net Core version which are currently lts. Unless you have locked down a SDK version for your project(s), 5.x SDK might be picked up which might have breaking behavior as compared to previous versions. You can learn more about the breaking changes here: https://docs.microsoft.com/en-us/dotnet/core/tools/ and https://docs.microsoft.com/en-us/dotnet/core/compatibility/ . To learn about more such changes and troubleshoot, refer here: https://docs.microsoft.com/en-us/azure/devops/pipelines/tasks/***/dotnet-core-cli?view=azure-devops#troubleshooting
+2026-12-03T12:24:25.6993179Z ##[section]Async Command Start: Publish test results
+2026-12-03T12:24:26.4737141Z Publishing test results to test run '1077840'.
+2026-12-03T12:24:26.4787176Z TestResults To Publish 5, Test run id:1077840
+2026-12-03T12:24:26.4859249Z Test results publishing 5, remaining: 0. Test run id: 1077840
+2026-12-03T12:24:28.2178301Z Published Test Run : https://dev.azure.com/AEL-Fanaia/Fanaia%20Administradora/_TestManagement/Runs?runId=1077840&_a=runCharts
+2026-12-03T12:24:28.3409825Z ##[section]Async Command End: Publish test results
+2026-12-03T12:24:28.3417874Z ##[section]Finishing: Ejecutar pruebas unitarias con cobertura
