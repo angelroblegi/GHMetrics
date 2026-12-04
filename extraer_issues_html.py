@@ -6,21 +6,17 @@ Consulta las 4 organizaciones de Azure DevOps de AEL y lista los componentes
 No clona repositorios: usa solo la API REST de Azure DevOps.
 
 Uso:
-    set AZDO_PAT=xxxxxxxx            (Windows)   |  export AZDO_PAT=xxxxxxxx (Linux/Mac)
-    python merges_main_multiorg.py                    # últimos 7 días
-    python merges_main_multiorg.py --dias 30
-    python merges_main_multiorg.py --desde 2026-11-01 --hasta 2026-11-30
-    python merges_main_multiorg.py --ramas main master  # incluir también master
-    python merges_main_multiorg.py --orgs AEL-Fanaia    # solo una organización
+    1. Pega tus PAT en el diccionario PATS (sección Configuración).
+    2. Ajusta DIAS_CONSULTA si quieres otra ventana (default 30).
+    3. python merges_main_multiorg.py
 
 Requisitos: pip install requests openpyxl
-El PAT debe tener alcance "Code (Read)" y estar creado para
-"All accessible organizations" (o usar un PAT por organización, ver PATS_POR_ORG).
+El PAT necesita alcance "Code (Read)".
+OJO: no subas este archivo a un repo con los tokens puestos.
 """
 
 import argparse
 import base64
-import os
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -36,27 +32,34 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # ---------------------------------------------------------------------------
 # Configuración
 # ---------------------------------------------------------------------------
-ORGANIZACIONES = ["AEL-Fanaia", "AEL-DatosEnLinea", "AEL-Nomina", "AEL-Transversales"]
+# Días hacia atrás a consultar (cámbialo aquí)
+DIAS_CONSULTA = 30
+
+# Ramas destino a revisar. Agrega "master" si algún repo aún la usa.
+RAMAS = ["main"]
+
+# PAT por organización. Pega aquí tu(s) token(s).
+# Si tu PAT es "All accessible organizations", pon el mismo en las 4.
+# Deja "" en una organización para saltarla.
+PATS = {
+    "AEL-Fanaia":        "PEGA_AQUI_TU_PAT",
+    "AEL-DatosEnLinea":  "PEGA_AQUI_TU_PAT",
+    "AEL-Nomina":        "PEGA_AQUI_TU_PAT",
+    "AEL-Transversales": "PEGA_AQUI_TU_PAT",
+}
+
+ORGANIZACIONES = list(PATS.keys())
 API_VERSION = "7.1"
 VERIFY_SSL = False  # proxy corporativo; cambiar a True si no aplica
-
-# Opcional: un PAT distinto por organización (variables de entorno).
-# Si no existe la variable específica, se usa AZDO_PAT.
-PATS_POR_ORG = {
-    "AEL-Fanaia": "XX",
-    "AEL-DatosEnLinea": "XX",
-    "AEL-Nomina": "XXX",
-    "AEL-Transversales": "XXX",
-}
 
 
 # ---------------------------------------------------------------------------
 # Cliente HTTP
 # ---------------------------------------------------------------------------
 def crear_sesion(org: str) -> requests.Session:
-    pat = os.getenv(PATS_POR_ORG.get(org, ""), "") or os.getenv("AZDO_PAT", "")
-    if not pat:
-        raise RuntimeError(f"No hay PAT para {org}. Define AZDO_PAT o {PATS_POR_ORG.get(org)}.")
+    pat = PATS.get(org, "").strip()
+    if not pat or pat == "PEGA_AQUI_TU_PAT":
+        raise RuntimeError(f"No hay PAT configurado para {org} en el diccionario PATS.")
     token = base64.b64encode(f":{pat}".encode()).decode()
     s = requests.Session()
     s.headers.update({"Authorization": f"Basic {token}", "Accept": "application/json"})
@@ -242,10 +245,10 @@ def exportar_excel(detalle, resumen, errores, ruta, desde, hasta, ramas):
 
 def main():
     ap = argparse.ArgumentParser(description="Componentes con merge a main en las organizaciones de AEL")
-    ap.add_argument("--dias", type=int, default=7, help="Ventana hacia atrás en días (default 7)")
+    ap.add_argument("--dias", type=int, default=DIAS_CONSULTA, help=f"Ventana en días (default {DIAS_CONSULTA})")
     ap.add_argument("--desde", help="Fecha inicio YYYY-MM-DD (ignora --dias)")
     ap.add_argument("--hasta", help="Fecha fin YYYY-MM-DD (inclusive, default hoy)")
-    ap.add_argument("--ramas", nargs="+", default=["main"], help="Ramas destino (default: main)")
+    ap.add_argument("--ramas", nargs="+", default=RAMAS, help="Ramas destino")
     ap.add_argument("--orgs", nargs="+", default=ORGANIZACIONES, help="Organizaciones a consultar")
     ap.add_argument("--salida", help="Ruta del Excel de salida")
     a = ap.parse_args()
