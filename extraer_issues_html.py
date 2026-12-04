@@ -27,6 +27,7 @@ import base64
 import posixpath
 import re
 import sys
+from urllib.parse import quote
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -229,6 +230,12 @@ def mapa_repo(s, org, proyecto, repo_id, rama) -> MapaRepo:
     return m
 
 
+def url_ruta(org, proyecto, repo, ruta, rama) -> str:
+    """Link para abrir un archivo o carpeta del repo en Azure DevOps."""
+    return (f"https://dev.azure.com/{quote(org)}/{quote(proyecto)}/_git/{quote(repo)}"
+            f"?path={quote(ruta)}&version=GB{quote(rama)}")
+
+
 def carpeta_raiz(archivo: str) -> str:
     partes = archivo.strip("/").split("/")
     return partes[0] if len(partes) > 1 else "(raíz del repo)"
@@ -297,6 +304,7 @@ def recolectar(orgs, ramas, desde, hasta):
                             "Proyecto .csproj": proj or "", "Solución (.sln)": sln or "",
                             "Carpeta raíz": carpeta_raiz(ruta), "Componente": comp,
                             "Criterio": criterio,
+                            "URL archivo": url_ruta(org, p["name"], repo_nom, ruta, rama),
                         })
 
                     if not componentes:
@@ -312,7 +320,8 @@ def recolectar(orgs, ramas, desde, hasta):
                             "Completado por": (pr.get("closedBy") or {}).get("displayName", ""),
                             "Fecha merge": cierre,
                             "# Archivos PR": len(archivos),
-                            "URL": f"https://dev.azure.com/{org}/{p['name']}/_git/{repo_nom}/pullrequest/{pr_id}",
+                            "URL": f"https://dev.azure.com/{quote(org)}/{quote(p['name'])}/_git/{quote(repo_nom)}/pullrequest/{pr_id}",
+                            "URL solución": url_ruta(org, p["name"], repo_nom, ruta_sln, rama) if ruta_sln else "",
                         })
 
     prs_det.sort(key=lambda d: d["Fecha merge"] or datetime.min, reverse=True)
@@ -339,6 +348,8 @@ def resumir(prs_det, archivos_det):
             "Último merge": ultimo["Fecha merge"], "Último PR": ultimo["PR"],
             "Último autor": ultimo["Autor"],
             "Autores": ", ".join(sorted({i["Autor"] for i in items})),
+            "Link solución": ultimo["URL solución"],
+            "Link último PR": ultimo["URL"],
         })
     resumen.sort(key=lambda r: (r["Organización"], r["Repositorio"], -r["# PRs"]))
     return resumen
@@ -347,7 +358,7 @@ def resumir(prs_det, archivos_det):
 # ---------------------------------------------------------------------------
 # Excel
 # ---------------------------------------------------------------------------
-def escribir_hoja(ws, filas, columnas, col_url=None):
+def escribir_hoja(ws, filas, columnas, cols_url=()):
     ws.append(columnas)
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
@@ -357,14 +368,15 @@ def escribir_hoja(ws, filas, columnas, col_url=None):
         ws.append([f.get(col) for col in columnas])
     for i, col in enumerate(columnas, 1):
         ancho = max([len(str(col))] + [len(str(f.get(col) or "")) for f in filas[:500]])
-        ws.column_dimensions[get_column_letter(i)].width = min(ancho + 2, 70)
+        ws.column_dimensions[get_column_letter(i)].width = 10 if col in cols_url else min(ancho + 2, 70)
         if "merge" in col.lower() and "#" not in col:
             for (celda,) in ws.iter_rows(min_row=2, min_col=i, max_col=i):
                 celda.number_format = "yyyy-mm-dd hh:mm"
-        if col == col_url:
+        if col in cols_url:
             for (celda,) in ws.iter_rows(min_row=2, min_col=i, max_col=i):
                 if celda.value:
                     celda.hyperlink = celda.value
+                    celda.value = "Abrir"
                     celda.font = Font(color="0563C1", underline="single")
     ws.freeze_panes = "A2"
     if filas:
@@ -377,7 +389,8 @@ def exportar_excel(prs_det, archivos_det, resumen, errores, ruta, desde, hasta, 
     ws.title = "Componentes"
     escribir_hoja(ws, resumen, ["Organización", "Proyecto", "Repositorio", "Componente",
                                 "Ruta solución / carpeta", "# PRs", "# Archivos", "Último merge",
-                                "Último PR", "Último autor", "Autores"])
+                                "Último PR", "Último autor", "Autores", "Link solución", "Link último PR"],
+                 cols_url=("Link solución", "Link último PR"))
 
     ws_org = wb.create_sheet("Por organización")
     conteo = defaultdict(lambda: {"Repositorios": set(), "Componentes": 0, "PRs": set()})
@@ -392,11 +405,11 @@ def exportar_excel(prs_det, archivos_det, resumen, errores, ruta, desde, hasta, 
 
     ws_pr = wb.create_sheet("Detalle PRs")
     cols_pr = list(prs_det[0].keys()) if prs_det else ["Sin datos"]
-    escribir_hoja(ws_pr, prs_det, cols_pr, col_url="URL")
+    escribir_hoja(ws_pr, prs_det, cols_pr, cols_url=("URL", "URL solución"))
 
     ws_arch = wb.create_sheet("Archivos")
     cols_arch = list(archivos_det[0].keys()) if archivos_det else ["Sin datos"]
-    escribir_hoja(ws_arch, archivos_det, cols_arch)
+    escribir_hoja(ws_arch, archivos_det, cols_arch, cols_url=("URL archivo",))
 
     ws_info = wb.create_sheet("Parámetros")
     ws_info.append(["Desde (UTC)", desde.strftime("%Y-%m-%d %H:%M")])
