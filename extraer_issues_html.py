@@ -43,10 +43,10 @@ VERIFY_SSL = False  # proxy corporativo; cambiar a True si no aplica
 # Opcional: un PAT distinto por organización (variables de entorno).
 # Si no existe la variable específica, se usa AZDO_PAT.
 PATS_POR_ORG = {
-    "AEL-Fanaia": "AZDO_PAT_FANAIA",
-    "AEL-DatosEnLinea": "AZDO_PAT_DATOSENLINEA",
-    "AEL-Nomina": "AZDO_PAT_NOMINA",
-    "AEL-Transversales": "AZDO_PAT_TRANSVERSALES",
+    "AEL-Fanaia": "XX",
+    "AEL-DatosEnLinea": "XX",
+    "AEL-Nomina": "XXX",
+    "AEL-Transversales": "XXX",
 }
 
 
