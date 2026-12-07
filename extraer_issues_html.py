@@ -23,12 +23,10 @@ jobs:
     displayName: Prepare analysis on SonarQube
     inputs:
       SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
-      scannerMode: 'CLI'
-      configMode: 'manual'
-      cliProjectKey: '$(sonarProject)'
-      cliProjectName: '$(sonarProject)'
-      cliProjectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      cliSources: '$(projectPath)/'
+      scannerMode: 'MSBuild'
+      projectKey: '$(sonarProject)'
+      projectName: '$(sonarProject)'
+      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
       extraProperties: |
         sonar.coverage.exclusions=AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Program.cs,AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Middlewares/ExceptionHandlingMiddleware.cs,AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Helpers/Wrappers/*.cs
         sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/coverage.opencover.xml
