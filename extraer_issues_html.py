@@ -1,37 +1,85 @@
-<Project Sdk="Microsoft.NET.Sdk">
+name: $(date:yyyyMMdd)$(rev:.r)
+variables:
+  solution: 'AEL.Administradora.AportanteIndependiente.Function/AEL.Administradora.AportanteIndependiente.Function.sln'
+  projectPath: '$(Build.SourcesDirectory)/AEL.Administradora.AportanteIndependiente.Function'
+  sonarProject: 'AEL.Administradora.AportanteIndependiente.Function:Quality'
+jobs:
+- job: Job_1
+  displayName: Agent job 1
+  pool:
+    name: DEV
+  steps:
+  - checkout: self
+    clean: true
 
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+  - task: DotNetCoreCLI@2
+    displayName: 'Restore NuGet Packages'
+    inputs:
+      command: 'restore'
+      projects: '$(solution)'
+      feedsToUse: 'select'
 
-    <IsPackable>false</IsPackable>
-    <IsTestProject>true</IsTestProject>
-  </PropertyGroup>
+  - task: SonarQubePrepare@5
+    displayName: Prepare analysis on SonarQube
+    inputs:
+      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
+      scannerMode: 'MSBuild'
+      projectKey: '$(sonarProject)'
+      projectName: '$(sonarProject)'
+      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+      extraProperties: |
+        sonar.exclusions=**/bin/**,**/obj/**,**/*.dll,**/packages/**,**/.vs/**,**/TestResults/**,**/.gitignore,**/host.json,**/local.settings.json,**/*Tests/**,**/*Test/**
+        sonar.coverage.exclusions=**/*Test*.cs,**/*Tests*.cs,**/Program.cs,**/host.json,**/local.settings.json
+        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/coverage.opencover.xml
+        sonar.parallel=true
+        sonar.parallel.maxThreads=4
+        sonar.scanner.opts=-Xmx2048m
+        sonar.scm.provider=git
 
-  <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.4">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="coverlet.msbuild" Version="6.0.4">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
-    <PackageReference Include="Moq" Version="4.18.4" />
-    <PackageReference Include="System.Net.Http" Version="4.3.4" />
-    <PackageReference Include="System.Text.RegularExpressions" Version="4.3.1" />
-    <PackageReference Include="xunit" Version="2.5.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
-  </ItemGroup>
+  - task: DotNetCoreCLI@2
+    displayName: Build project
+    inputs:
+      command: 'build'
+      projects: '$(projectPath)/AEL.Administradora.AportanteIndependiente.Function/AEL.Administradora.AportanteIndependiente.Function.csproj'
+      arguments: '--configuration Release'
 
-  <ItemGroup>
-    <ProjectReference Include="..\AEL.Administradora.AportanteIndependiente.Function\AEL.Administradora.AportanteIndependiente.Function.csproj" />
-  </ItemGroup>
+  - task: PowerShell@2
+    displayName: 'Clean previous TestResults'
+    inputs:
+      targetType: 'inline'
+      script: 'Remove-Item "$(System.DefaultWorkingDirectory)/TestResults*" -Recurse -Force -ErrorAction SilentlyContinue'
 
-  <ItemGroup>
-    <Using Include="Xunit" />
-  </ItemGroup>
+  - task: DotNetCoreCLI@2
+    displayName: 'Ejecutar pruebas unitarias con cobertura'
+    continueOnError: True
+    enabled: True
+    inputs:
+      command: 'test'
+      projects: '$(projectPath)/AEL.Administradora.Independiente.Tests/AEL.Administradora.Independiente.Tests.csproj'
+      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
+      publishTestResults: false
 
-</Project>
+  - task: CopyFiles@2
+    displayName: 'Copy Files to TestResults'
+    inputs:
+      Contents: '**/coverage.opencover.xml'
+      TargetFolder: '$(System.DefaultWorkingDirectory)/TestResults/'
+      flattenFolders: true
+
+  - task: SonarQubeAnalyze@5
+    displayName: Run Code Analysis
+    inputs:
+      jdkversion: 'JAVA_HOME_21_X64'
+
+  - task: SonarQubePublish@5
+    displayName: Publish Quality Gate Result
+    inputs:
+      pollingTimeoutSec: 500
+
+  - task: sonar-buildbreaker@8
+    displayName: Break build on quality gate failure
+    inputs:
+      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
+
+  - task: PostBuildCleanup@3
+    displayName: Clean Agent Directories
