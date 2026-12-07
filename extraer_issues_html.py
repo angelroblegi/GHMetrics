@@ -74,3 +74,23 @@ jobs:
           SonarQube: 'SonarQube 8.3'
       - task: PostBuildCleanup@3
         displayName: Clean Agent Directories
+
+
+2026-12-07T14:40:26.8457360Z npm verbose stack     at async module.exports (C:\AG\dev\d_8\_work\_tool\node\18.20.8\x64\node_modules\npm\lib\cli\entry.js:74:5)
+2026-12-07T14:40:26.8457630Z npm verbose pkgid ael-debidadiligencia-front@0.1.0
+2026-12-07T14:40:26.8457827Z npm error code EBADENGINE
+2026-12-07T14:40:26.8458021Z npm error engine Unsupported engine
+2026-12-07T14:40:26.8458468Z npm error engine Not compatible with your version of node/npm: ael-debidadiligencia-front@0.1.0
+2026-12-07T14:40:26.8458849Z npm error notsup Not compatible with your version of node/npm: ael-debidadiligencia-front@0.1.0
+2026-12-07T14:40:26.8459187Z npm error notsup Required: {"node":">=22.12.0 <23","npm":">=10 <11"}
+2026-12-07T14:40:26.8459408Z npm error notsup Actual:   {"npm":"10.8.2","node":"v18.20.8"}
+2026-12-07T14:40:26.8459629Z npm verbose cwd C:\AG\dev\d_8\_work\90\s\AEL.DebidaDiligencia.FrontEnd
+2026-12-07T14:40:26.8459841Z npm verbose os Windows_NT 10.0.17763
+2026-12-07T14:40:26.8460028Z npm verbose node v18.20.8
+2026-12-07T14:40:26.8460207Z npm verbose npm  v10.8.2
+2026-12-07T14:40:26.8460386Z npm verbose exit 1
+2026-12-07T14:40:26.8460555Z npm verbose code 1
+2026-12-07T14:40:26.8460800Z npm error A complete log of this run can be found in: C:\Users\adminbuildtfs\AppData\Local\npm-cache\_logs\2026-12-07T14_40_02_285Z-debug-0.log
+2026-12-07T14:40:26.8863772Z ##[warning]Couldn't find a debug log in the cache or working directory
+2026-12-07T14:40:26.9053853Z ##[error]Error: Npm failed with return code: 1
+2026-12-07T14:40:26.9473970Z ##[section]Finishing: Install dependencies
