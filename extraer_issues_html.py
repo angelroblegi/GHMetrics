@@ -36,6 +36,7 @@ jobs:
         sonar.parallel.maxThreads=4
         sonar.scanner.opts=-Xmx2048m
         sonar.scm.provider=git
+        sonar.branch.name=$(Build.SourceBranchName)
 
   - task: DotNetCoreCLI@2
     displayName: Build project
