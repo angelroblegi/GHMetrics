@@ -10,18 +10,19 @@ jobs:
     name: DEV
   steps:
   - checkout: self
-    clean: true 
+    clean: true
+
   - task: DotNetCoreCLI@2
     displayName: 'Restore NuGet Packages'
     inputs:
       command: 'restore'
       projects: '$(solution)'
       feedsToUse: 'select'
- 
+
   - task: SonarQubePrepare@5
     displayName: Prepare analysis on SonarQube
     inputs:
-      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
+      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
       scannerMode: 'CLI'
       configMode: 'manual'
       cliProjectKey: '$(sonarProject)'
@@ -29,25 +30,26 @@ jobs:
       cliProjectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
       cliSources: '$(projectPath)/'
       extraProperties: |
-        # Additional properties that will be passed to the scanner, 
-        # Put one key=value per line, example:
         sonar.coverage.exclusions=AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Program.cs,AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Middlewares/ExceptionHandlingMiddleware.cs,AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Helpers/Wrappers/*.cs
-        sonar.cs.opencover.reportsPaths=$(projectPath)/coverage.opencover.xml
-        # Configuración de paralelismo
+        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/coverage.opencover.xml
         sonar.parallel=true
         sonar.parallel.maxThreads=4
-        # Optimización de memoria para el scanner
         sonar.scanner.opts=-Xmx2048m
-        # Configuración para análisis incremental
         sonar.scm.provider=git
-        
+
   - task: DotNetCoreCLI@2
     displayName: Build project
     inputs:
       command: 'build'
       projects: '$(solution)'
       arguments: '--configuration Release'
-      
+
+  - task: PowerShell@2
+    displayName: 'Clean previous TestResults'
+    inputs:
+      targetType: 'inline'
+      script: 'Remove-Item "$(System.DefaultWorkingDirectory)/TestResults*" -Recurse -Force -ErrorAction SilentlyContinue'
+
   - task: DotNetCoreCLI@2
     displayName: 'Ejecutar pruebas unitarias con cobertura'
     continueOnError: True
@@ -55,10 +57,20 @@ jobs:
     inputs:
       command: 'test'
       projects: '$(projectPath)/AEL.Administradora.Cifrado.Tests/AEL.Administradora.Cifrado.Tests.csproj'
-      arguments: '--configuration Release /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=$(projectPath)/coverage.opencover.xml'
-  
+      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
+      publishTestResults: false
+
+  - task: CopyFiles@2
+    displayName: 'Copy Files to TestResults'
+    inputs:
+      Contents: '**/coverage.opencover.xml'
+      TargetFolder: '$(System.DefaultWorkingDirectory)/TestResults/'
+      flattenFolders: true
+
   - task: SonarQubeAnalyze@5
     displayName: Run Code Analysis
+    inputs:
+      jdkversion: 'JAVA_HOME_21_X64'
 
   - task: SonarQubePublish@5
     displayName: Publish Quality Gate Result
@@ -68,7 +80,7 @@ jobs:
   - task: sonar-buildbreaker@8
     displayName: Break build on quality gate failure
     inputs:
-      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
+      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
 
   - task: PostBuildCleanup@3
     displayName: Clean Agent Directories
