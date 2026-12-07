@@ -1,37 +1,74 @@
-<Project Sdk="Microsoft.NET.Sdk">
+name: $(date:yyyyMMdd)$(rev:.r)
+variables:
+  solution: 'AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function.sln'
+  projectPath: '$(Build.SourcesDirectory)/AEL.Administradora.Cifrado.Function'
+  sonarProject: 'AEL.Administradora.Cifrado.Function:Quality'
+jobs:
+- job: Job_1
+  displayName: Agent job 1
+  pool:
+    name: DEV
+  steps:
+  - checkout: self
+    clean: true 
+  - task: DotNetCoreCLI@2
+    displayName: 'Restore NuGet Packages'
+    inputs:
+      command: 'restore'
+      projects: '$(solution)'
+      feedsToUse: 'select'
+ 
+  - task: SonarQubePrepare@5
+    displayName: Prepare analysis on SonarQube
+    inputs:
+      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
+      scannerMode: 'CLI'
+      configMode: 'manual'
+      cliProjectKey: '$(sonarProject)'
+      cliProjectName: '$(sonarProject)'
+      cliProjectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+      cliSources: '$(projectPath)/'
+      extraProperties: |
+        # Additional properties that will be passed to the scanner, 
+        # Put one key=value per line, example:
+        sonar.coverage.exclusions=AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Program.cs,AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Middlewares/ExceptionHandlingMiddleware.cs,AEL.Administradora.Cifrado.Function/AEL.Administradora.Cifrado.Function/Helpers/Wrappers/*.cs
+        sonar.cs.opencover.reportsPaths=$(projectPath)/coverage.opencover.xml
+        # Configuración de paralelismo
+        sonar.parallel=true
+        sonar.parallel.maxThreads=4
+        # Optimización de memoria para el scanner
+        sonar.scanner.opts=-Xmx2048m
+        # Configuración para análisis incremental
+        sonar.scm.provider=git
+        
+  - task: DotNetCoreCLI@2
+    displayName: Build project
+    inputs:
+      command: 'build'
+      projects: '$(solution)'
+      arguments: '--configuration Release'
+      
+  - task: DotNetCoreCLI@2
+    displayName: 'Ejecutar pruebas unitarias con cobertura'
+    continueOnError: True
+    enabled: True
+    inputs:
+      command: 'test'
+      projects: '$(projectPath)/AEL.Administradora.Cifrado.Tests/AEL.Administradora.Cifrado.Tests.csproj'
+      arguments: '--configuration Release /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=$(projectPath)/coverage.opencover.xml'
+  
+  - task: SonarQubeAnalyze@5
+    displayName: Run Code Analysis
 
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+  - task: SonarQubePublish@5
+    displayName: Publish Quality Gate Result
+    inputs:
+      pollingTimeoutSec: 500
 
-    <IsPackable>false</IsPackable>
-    <IsTestProject>true</IsTestProject>
-  </PropertyGroup>
+  - task: sonar-buildbreaker@8
+    displayName: Break build on quality gate failure
+    inputs:
+      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
 
-  <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.4">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="coverlet.msbuild" Version="6.0.4">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
-    <PackageReference Include="Moq" Version="4.18.4" />
-    <PackageReference Include="System.Net.Http" Version="4.3.4" />
-    <PackageReference Include="System.Text.RegularExpressions" Version="4.3.1" />
-    <PackageReference Include="xunit" Version="2.5.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\AEL.Administradora.AportanteIndependiente.Function\AEL.Administradora.AportanteIndependiente.Function.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Using Include="Xunit" />
-  </ItemGroup>
-
-</Project>
+  - task: PostBuildCleanup@3
+    displayName: Clean Agent Directories
