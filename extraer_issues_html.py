@@ -1,83 +1,188 @@
-name: $(date:yyyyMMdd)$(rev:.r)
+# Pipeline NominaElectronica.BackEnd
+# Pipeline que permite ejecutar pruebas unitarias, analisis de codigo con sonarqube,
+# construir la aplicacion dependiendo el ambiente y generar los artefactos que seran obtenidos en release.
+
+# Trigger per branch
+trigger:
+  branches:
+    include:
+    - master
+    - test
+    - develop
+  paths:
+    exclude:
+    - '**/*yml'
+
+# Set pool
+pool:
+  name: 'DEV'
+
+# Set variables per env
 variables:
-  solution: 'AEL.Administradora.DistribucionExcedentes.API/AEL.Administradora.DistribucionExcedentes.API/AEL.Administradora.DistribucionExcedentes.API.sln'
-  projectPath: '$(Build.SourcesDirectory)/AEL.Administradora.DistribucionExcedentes.API'
-  sonarProject: 'AEL.Administradora.DistribucionExcedentes.API'
-jobs:
-- job: Job_1
-  displayName: Agent job 1
-  pool:
-    name: DEV
-  steps:
-  - checkout: self
-    clean: true
+  isMaster: $[eq(variables['Build.SourceBranch'], 'refs/heads/master')]
+  isTest: $[startsWith(variables['Build.SourceBranch'], 'refs/heads/test')]
+  isDev: $[startsWith(variables['Build.SourceBranch'], 'refs/heads/develop')]
 
-  - task: DotNetCoreCLI@2
-    displayName: 'Restore NuGet Packages'
-    inputs:
-      command: 'restore'
-      projects: '$(solution)'
-      feedsToUse: 'select'
+# Set tag #branch_date.version
+name: $(SourceBranchName)_$(date:yyyyMMdd)$(rev:.r)
 
-  - task: SonarQubePrepare@5
-    displayName: Prepare analysis on SonarQube
-    inputs:
-      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
-      scannerMode: 'MSBuild'
-      projectKey: '$(sonarProject)'
-      projectName: '$(sonarProject)'
-      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      extraProperties: |
-        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/coverage.opencover.xml
-        sonar.parallel=true
-        sonar.parallel.maxThreads=4
-        sonar.scanner.opts=-Xmx2048m
-        sonar.scm.provider=git
+# Stages configuration
+# there are 3 stages, Dev, Test, Prod, only the branch environments change.
+stages:
+  ## Build for Dev
+- stage: Dev
+  condition: eq(variables.isDev, true)
+  jobs:
+    ### Job analyze sonarqube, build and publish app
+  - job: StartBuildDev
+    timeoutInMinutes: 180
+    steps:
+    - task: DotNetCoreCLI@2
+      inputs:
+        command: 'test'
+        projects: '$(build.sourcesdirectory)/AEL.NominaElectronica.Test/*.csproj'
+        arguments: '--collect:"XPlat Code Coverage" /p:CollectCoverage=true /p:CoverletOutput=$(Build.SourcesDirectory)/coverage.cobertura.xml /p:CoverletOutputFormat=opencover'
+      displayName: Run Unit Test with Coverage
+      #### Task Sonarqube prepare
+    - task: SonarQubePrepare@4
+      inputs:
+        SonarQube: 'SonarQube 8.3'
+        scannerMode: 'MSBuild'
+        projectKey: 'AEL.NominaElectronica.BackEnd:Quality'
+        projectName: 'AEL.NominaElectronica.BackEnd:Quality'
+        projectVersion: '$(Build.SourceBranch)'
+        extraProperties: |
+          sonar.cs.opencover.reportsPaths=$(Build.SourcesDirectory)/coverage.cobertura.xml
+          sonar.exclusions=**/AEL.NominaElectronica.Infrastructure/Data/Migrations/**,AEL.NominaElectronica.Gateway.Api/DependencyInjection/**,AEL.NominaElectronica.Gateway.Api/Program.cs,AEL.NominaElectronica.Gateway.Api/Startup.cs,AEL.NominaElectronica.Gateway.Api/Dockerfile
+          sonar.coverage.exclusions=**/AEL.NominaElectronica.Infrastructure/Data/Migrations/**
 
-  - task: DotNetCoreCLI@2
-    displayName: Build project
-    inputs:
-      command: 'build'
-      projects: '$(solution)'
-      arguments: '--configuration Release'
 
-  - task: PowerShell@2
-    displayName: 'Clean previous TestResults'
-    inputs:
-      targetType: 'inline'
-      script: 'Remove-Item "$(System.DefaultWorkingDirectory)/TestResults*" -Recurse -Force -ErrorAction SilentlyContinue'
 
-  - task: DotNetCoreCLI@2
-    displayName: 'Ejecutar pruebas unitarias con cobertura'
-    continueOnError: True
-    enabled: True
-    inputs:
-      command: 'test'
-      projects: '$(projectPath)/AEL.Administradora.DistribucionExcedentes.API.Test/AEL.Administradora.DistribucionExcedentes.API.Test.csproj'
-      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
-      publishTestResults: false
+      #### Task ps Del sonar.branch.name to avoid error
 
-  - task: CopyFiles@2
-    displayName: 'Copy Files to TestResults'
-    inputs:
-      Contents: '**/coverage.opencover.xml'
-      TargetFolder: '$(System.DefaultWorkingDirectory)/TestResults/'
-      flattenFolders: true
+    - powershell: |
+       $params = "$env:SONARQUBE_SCANNER_PARAMS" -replace '"sonar.branch.name":"[\w,/,-]*"\,?'
+       Write-Host "##vso[task.setvariable variable=SONARQUBE_SCANNER_PARAMS]$params"
+      displayName: Config branch name SonarQube
 
-  - task: SonarQubeAnalyze@5
-    displayName: Run Code Analysis
-    inputs:
-      jdkversion: 'JAVA_HOME_21_X64'
+      #### Task Dotnet core cli build and publish
+    - task: DotNetCoreCLI@2
+      inputs:
+        command: 'publish'
+        configuration: 'release'
+        publishWebProjects: true
+        workingDirectory: '$(build.sourcesdirectory)/AEL.NominaElectronica.Gateway.Api'
 
-  - task: SonarQubePublish@5
-    displayName: Publish Quality Gate Result
-    inputs:
-      pollingTimeoutSec: 500
+      #### Task SonarQube Analyze
+    - task: SonarQubeAnalyze@4
 
-  - task: sonar-buildbreaker@8
-    displayName: Break build on quality gate failure
-    inputs:
-      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
+      #### Task Publish artifacts
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(build.sourcesdirectory)/AEL.NominaElectronica.Gateway.Api/bin/Debug/net5.0/publish.zip'
+        ArtifactName: 'publish'
+        publishLocation: 'Container'
 
-  - task: PostBuildCleanup@3
-    displayName: Clean Agent Directories
+## Build for Test
+- stage: Test
+  condition: eq(variables.isTest, true)
+  jobs:
+    ### Job Unit testing dotnet core cli
+  - job: StartBuildTest
+    timeoutInMinutes: 180
+    steps:
+    - task: DotNetCoreCLI@2
+      inputs:
+        command: 'test'
+        projects: '$(build.sourcesdirectory)/AEL.NominaElectronica.Test/*.csproj'
+        arguments: '--collect:"XPlat Code Coverage" /p:CollectCoverage=true /p:CoverletOutput=$(Build.SourcesDirectory)/coverage.cobertura.xml /p:CoverletOutputFormat=opencover'
+      displayName: Run Unit Test with Coverage
+
+      #### Task Sonarqube prepare
+    - task: SonarQubePrepare@4
+      inputs:
+        SonarQube: 'SonarQube 8.3'
+        scannerMode: 'MSBuild'
+        projectKey: 'AEL.NominaElectronica.BackEnd:Quality' # Set Sonarqube Project key
+        projectName: 'AEL.NominaElectronica.BackEnd:Quality'
+        projectVersion: '$(Build.SourceBranch)'
+        extraProperties: |
+          sonar.cs.opencover.reportsPaths=$(Build.SourcesDirectory)/coverage.cobertura.xml
+          sonar.exclusions=**/AEL.NominaElectronica.Infrastructure/Data/Migrations/**,AEL.NominaElectronica.Gateway.Api/DependencyInjection/**,AEL.NominaElectronica.Gateway.Api/Program.cs,AEL.NominaElectronica.Gateway.Api/Startup.cs,AEL.NominaElectronica.Gateway.Api/Dockerfile
+          sonar.coverage.exclusions=**/AEL.NominaElectronica.Infrastructure/Data/Migrations/**
+      #### Task ps Del sonar.branch.name to avoid error
+
+    - powershell: |
+       $params = "$env:SONARQUBE_SCANNER_PARAMS" -replace '"sonar.branch.name":"[\w,/,-]*"\,?'
+       Write-Host "##vso[task.setvariable variable=SONARQUBE_SCANNER_PARAMS]$params"
+      displayName: Config branch name SonarQube
+
+      #### Task Dotnet core cli build and publish
+    - task: DotNetCoreCLI@2
+      inputs:
+        command: 'publish'
+        configuration: 'release'
+        publishWebProjects: true
+        workingDirectory: '$(build.sourcesdirectory)/AEL.NominaElectronica.Gateway.Api'
+
+      #### Task SonarQube Analyze
+    - task: SonarQubeAnalyze@4
+
+      #### Task Publish artifacts
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(build.sourcesdirectory)/AEL.NominaElectronica.Gateway.Api/bin/Debug/net5.0/publish.zip'
+        ArtifactName: 'publish'
+        publishLocation: 'Container'
+
+## Build for Prod
+- stage: Prod
+  condition: eq(variables.isMaster, true)
+  jobs:
+    ### Job Unit testing dotnet core cli
+  - job: StartBuildProd
+    timeoutInMinutes: 180
+    steps:
+    - task: DotNetCoreCLI@2
+      inputs:
+        command: 'test'
+        projects: '$(build.sourcesdirectory)/AEL.NominaElectronica.Test/*.csproj'
+        arguments: '--collect:"XPlat Code Coverage" /p:CollectCoverage=true /p:CoverletOutput=$(Build.SourcesDirectory)/coverage.cobertura.xml /p:CoverletOutputFormat=opencover'
+      displayName: Run Unit Test with Coverage
+
+      #### Task Sonarqube prepare
+    - task: SonarQubePrepare@4
+      inputs:
+        SonarQube: 'SonarQube 8.3'
+        scannerMode: 'MSBuild'
+        projectKey: 'AEL.NominaElectronica.BackEnd:Quality' # Set Sonarqube Project key
+        projectName: 'AEL.NominaElectronica.BackEnd:Quality'
+        projectVersion: '$(Build.SourceBranch)'
+        extraProperties: |
+          sonar.cs.opencover.reportsPaths=$(Build.SourcesDirectory)/coverage.cobertura.xml
+          sonar.exclusions=**/AEL.NominaElectronica.Infrastructure/Data/Migrations/**,AEL.NominaElectronica.Gateway.Api/DependencyInjection/**,AEL.NominaElectronica.Gateway.Api/Program.cs,AEL.NominaElectronica.Gateway.Api/Startup.cs,AEL.NominaElectronica.Gateway.Api/Dockerfile
+          sonar.coverage.exclusions=**/AEL.NominaElectronica.Infrastructure/Data/Migrations/**
+      #### Task ps Del sonar.branch.name to avoid error
+
+    - powershell: |
+       $params = "$env:SONARQUBE_SCANNER_PARAMS" -replace '"sonar.branch.name":"[\w,/,-]*"\,?'
+       Write-Host "##vso[task.setvariable variable=SONARQUBE_SCANNER_PARAMS]$params"
+      displayName: Config branch name SonarQube
+
+      #### Task Dotnet core cli build and publish
+    - task: DotNetCoreCLI@2
+      inputs:
+        command: 'publish'
+        configuration: 'release'
+        publishWebProjects: true
+        workingDirectory: '$(build.sourcesdirectory)/AEL.NominaElectronica.Gateway.Api'
+
+      #### Task SonarQube Analyze
+    - task: SonarQubeAnalyze@4
+
+      #### Task Publish artifacts
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(build.sourcesdirectory)/AEL.NominaElectronica.Gateway.Api/bin/Debug/net5.0/publish.zip'
+        ArtifactName: 'publish'
+        publishLocation: 'Container'
