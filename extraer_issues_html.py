@@ -1,11 +1,6 @@
-    - task: CmdLine@2
-      displayName: Update Nuget release
-      inputs:
-        script: '"C:\Program Files (x86)\NuGet\Nuget.exe" update "$(build.sourcesdirectory)\ReExportadorCesantias\ReExportadorCesantias.sln" -NonInteractive -ConfigFile "$(build.sourcesDirectory)\Nuget\Nuget.config"'
-        workingDirectory: '$(build.sourcesdirectory)'
-
-    - task: CmdLine@2
-      displayName: Actualizar nugets prerelease
-      inputs:
-        script: '"C:\Program Files (x86)\NuGet\Nuget.exe" update "$(build.sourcesdirectory)\ReExportadorCesantias\ReExportadorCesantias.sln" -NonInteractive -ConfigFile "Nuget\NuGet.Config" -source "https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/Cesantias/nuget/v3/index.json;https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/MAIN/nuget/v3/index.json" -prerelease'
-        workingDirectory: '$(build.sourcesdirectory)'
+AEL.ValidadorLiquidaciones.Web.App/src
+AEL.ValidadorLiquidacionesEditor.Web:Quality
+AEL.ValidadorLiquidaciones.Web.App/tests
+AEL.ValidadorLiquidaciones.Web.App/package.json
+test.ts
+Service conection SonarQube ese es el nombre igual dejalo ahi yo lo configuro en settings
