@@ -37,11 +37,11 @@ jobs:
               "tests/**/*.test.ts"
           workingDirectory: '$(Build.SourcesDirectory)/AEL.ValidadorLiquidaciones.Web.App'
 
-      - task: SonarQubePrepare@5
+      - task: SonarQubePrepare@8
         displayName: Prepare analysis on SonarQube
         inputs:
           SonarQube: 'SonarQube'
-          scannerMode: 'CLI'
+          scannerMode: 'cli'
           configMode: 'manual'
           cliProjectKey: '$(sonarProject)'
           cliProjectName: '$(sonarProject)'
@@ -54,12 +54,12 @@ jobs:
             sonar.javascript.lcov.reportPaths=AEL.ValidadorLiquidaciones.Web.App/coverage/lcov.info
             sonar.scm.provider=git
 
-      - task: SonarQubeAnalyze@5
+      - task: SonarQubeAnalyze@8
         displayName: Run Code Analysis
         inputs:
           jdkversion: 'JAVA_HOME_21_X64'
 
-      - task: SonarQubePublish@5
+      - task: SonarQubePublish@8
         displayName: Publish Quality Gate Result
         inputs:
           pollingTimeoutSec: 500
