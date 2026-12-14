@@ -1,263 +1,157 @@
-"""
-Extracción de datos para el plan de cobertura 2027
-==================================================
+stages:
+- stage: __default
+  variables:
+    BuildConfiguration: 'Release'
+    BuildPlatform: 'Any CPU'
+  jobs:
+  - job: Phase_1
+    displayName: Agent job 1
+    pool:
+      name: DEV
+    steps:
+    - task: 6d15af64-176c-496d-b583-fd2ae21d4df4@1
+      inputs:
+        repository: self
+        clean: true
+    
+    - task: NuGetAuthenticate@1
+      inputs:
+        nuGetServiceConnections: 'Feed_Transversales_Auditoria'
+    - task: NuGetCommand@2
+      inputs:
+        command: 'restore'
+        restoreSolution: '$(build.sourcesdirectory)/ReExportadorCesantias/ReExportadorCesantias.sln'
+        feedsToUse: 'config'
+        nugetConfigPath: '$(build.sourcesdirectory)/Nuget/Nuget.config'
+    - task: CmdLine@1
+      displayName: Update Nuget release
+      inputs:
+        filename: C:\Program Files (x86)\NuGet\Nuget.exe
+        arguments: update $(build.sourcesdirectory)/ReExportadorCesantias/ReExportadorCesantias.sln -NonInteractive -ConfigFile $(build.sourcesDirectory)\Nuget\Nuget.config
+    - task: CmdLine@1
+      displayName: Actualizar nugets prerelease
+      inputs:
+        filename: '"C:\Program Files (x86)\NuGet\Nuget.exe"'
+        arguments: update $(build.sourcesdirectory)/ReExportadorCesantias/ReExportadorCesantias.sln -NonInteractive -ConfigFile Nuget/NuGet.Config -source https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/Cesantias/nuget/v3/index.json;https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/MAIN/nuget/v3/index.json -prerelease update ReExportadorCesantias.sln -NonInteractive -ConfigFile Nuget/NuGet.Config
 
-Solo extrae datos; no filtra ni elige. Junta en un Excel:
-  - Todos los proyectos de SonarQube con sus métricas de cobertura, tamaño y complejidad.
-  - La célula y la cobertura de cada componente según metricas_2026-11.xlsx,
-    incluidos los componentes que están en ese archivo y no en SonarQube.
+    - task: SonarQubePrepare@5
+      displayName: Prepare analysis on SonarQube
+      inputs:
+        SonarQube: 7e292f19-453d-4c71-9e25-4874b38f6c0f
+        projectKey: Cesantias.ReExportador:Qaulity
+        projectName: Cesantias.ReExportador:Qaulity
+        projectVersion: $(Build.BuildNumber)_$(Build.SourceBranchName)
+          
+    - task: VSBuild@1
+      name: VSBuild_4
+      displayName: Build solution ReExportadorCesantias.sln
+      inputs:
+        solution: $(build.sourcesdirectory)/ReExportadorCesantias/ReExportadorCesantias.sln
+        vsVersion: 15.0
+        platform: $(BuildPlatform)
+        configuration: $(BuildConfiguration)
+    - task: SonarQubeAnalyze@5
+      displayName: Run Code Analysis
+    - task: SonarQubePublish@5
+      displayName: Publish Quality Gate Result
+      inputs:
+        pollingTimeoutSec: 500
+    - task: sonar-buildbreaker@8
+      displayName: Break build on quality gate failure
+      inputs:
+        SonarQube: 7e292f19-453d-4c71-9e25-4874b38f6c0f
+    - task: PostBuildCleanup@3
+      displayName: Clean Agent Directories
 
-Uso:
-    set SONAR_TOKEN=xxxxx            (Windows)   |  export SONAR_TOKEN=xxxxx  (bash)
-    python candidatos_cobertura_2027.py
+csproj path TestReExportadorCesantias/TestReExportadorCesantias.csproj
 
-Requisitos: pip install requests pandas openpyxl
-"""
+csproj
 
-import os
-import sys
-import unicodedata
-from datetime import datetime
-
-import pandas as pd
-import requests
-import urllib3
-
-# ============================================================================
-# CONFIGURACIÓN
-# ============================================================================
-SONAR_URL = "https://TU-SERVIDOR-SONARQUBE"        # <-- poner la URL del servidor
-SONAR_TOKEN = os.getenv("SONAR_TOKEN", "")         # token de usuario (o pegarlo aquí)
-VERIFY_SSL = False                                 # False por el proxy corporativo
-RAMA = "main"              # rama a medir; si el proyecto no la tiene, usa la rama principal
-
-# Archivo de métricas (se busca junto al script). Hoja y columnas se detectan solas;
-# si la detección falla, pon aquí los nombres exactos.
-ARCHIVO_METRICAS = "metricas_2026-11.xlsx"
-HOJA_METRICAS = None       # None = revisa todas las hojas
-COLUMNA_PROYECTO = None    # p. ej. "Proyecto" o "Project Key"
-COLUMNA_CELULA = None      # p. ej. "Celula"
-
-ARCHIVO_SALIDA = f"datos_cobertura_2027_{datetime.now():%Y-%m-%d}.xlsx"
-# ============================================================================
-
-METRICAS = [
-    "coverage", "line_coverage", "branch_coverage",
-    "lines_to_cover", "uncovered_lines", "conditions_to_cover", "uncovered_conditions",
-    "ncloc", "complexity", "cognitive_complexity",
-    "tests", "test_failures", "test_errors",
-    "bugs", "code_smells", "sqale_index", "duplicated_lines_density", "alert_status",
-]
-NOMBRES = {
-    "coverage": "Cobertura %", "line_coverage": "Cobertura de líneas %",
-    "branch_coverage": "Cobertura de ramas %", "lines_to_cover": "Líneas por cubrir",
-    "uncovered_lines": "Líneas sin cubrir", "conditions_to_cover": "Condiciones por cubrir",
-    "uncovered_conditions": "Condiciones sin cubrir", "ncloc": "Líneas de código",
-    "complexity": "Complejidad ciclomática", "cognitive_complexity": "Complejidad cognitiva",
-    "tests": "Pruebas", "test_failures": "Pruebas fallidas", "test_errors": "Pruebas con error",
-    "bugs": "Bugs", "code_smells": "Code smells", "sqale_index": "Deuda técnica (min)",
-    "duplicated_lines_density": "Duplicación %", "alert_status": "Quality gate",
-}
-
-if not VERIFY_SSL:
-    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-sesion = requests.Session()
-sesion.auth = (SONAR_TOKEN, "")
-sesion.verify = VERIFY_SSL
-
-
-# ---------------------------------------------------------------------------
-# SonarQube
-# ---------------------------------------------------------------------------
-def api_get(ruta, params=None, tolerar=(404,)):
-    resp = sesion.get(f"{SONAR_URL.rstrip('/')}{ruta}", params=params, timeout=60)
-    if resp.status_code in tolerar:
-        return None
-    resp.raise_for_status()
-    return resp.json()
-
-
-def _paginar(ruta, fecha_key):
-    proyectos, pagina = [], 1
-    while True:
-        datos = api_get(ruta, {"qualifiers": "TRK", "ps": 500, "p": pagina}, tolerar=())
-        for c in datos["components"]:
-            proyectos.append({"key": c["key"], "nombre": c["name"],
-                              "ultimo_analisis": c.get(fecha_key) if fecha_key else None})
-        if pagina * 500 >= datos["paging"]["total"]:
-            return proyectos
-        pagina += 1
-
-
-def listar_proyectos():
-    """/api/projects/search trae la fecha de análisis pero pide permiso de administración."""
-    try:
-        return _paginar("/api/projects/search", "lastAnalysisDate")
-    except requests.HTTPError as e:
-        if e.response is None or e.response.status_code != 403:
-            raise
-        print("  Sin permiso de administración: se listan proyectos sin fecha de análisis.")
-        return _paginar("/api/components/search", None)
-
-
-def medidas_proyecto(key):
-    for rama in (RAMA, None):
-        params = {"component": key, "metricKeys": ",".join(METRICAS)}
-        if rama:
-            params["branch"] = rama
-        datos = api_get("/api/measures/component", params, tolerar=(400, 404))
-        if datos:
-            return ({m["metric"]: m.get("value") for m in datos["component"].get("measures", [])},
-                    rama or "(principal)")
-    return {}, "sin datos"
-
-
-# ---------------------------------------------------------------------------
-# Archivo de métricas
-# ---------------------------------------------------------------------------
-def _normalizar(texto):
-    texto = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode()
-    return "".join(ch for ch in texto.lower() if ch.isalnum())
-
-
-CANDIDATAS_CELULA = ["celula", "celulas", "equipo", "team", "squad"]
-CANDIDATAS_PROYECTO = ["projectkey", "key", "clave", "proyectokey", "proyecto", "project",
-                       "componente", "nombreproyecto", "projectname", "nombre", "name",
-                       "aplicacion", "repositorio"]
-
-
-def _buscar_columna(columnas, preferida, candidatas):
-    normalizadas = {_normalizar(c): c for c in columnas}
-    if preferida:
-        return normalizadas.get(_normalizar(preferida))
-    return next((normalizadas[c] for c in candidatas if c in normalizadas), None)
-
-
-def cargar_metricas():
-    """Devuelve la hoja del archivo que tiene proyecto y célula, con todas sus columnas."""
-    ruta = ARCHIVO_METRICAS
-    if not os.path.isabs(ruta) and not os.path.exists(ruta):
-        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), ARCHIVO_METRICAS)
-    if not os.path.exists(ruta):
-        sys.exit(f"No se encontró '{ARCHIVO_METRICAS}'. Ponlo junto al script.")
-
-    hojas = pd.read_excel(ruta, sheet_name=HOJA_METRICAS)
-    if isinstance(hojas, pd.DataFrame):
-        hojas = {HOJA_METRICAS: hojas}
-
-    for nombre_hoja, df in hojas.items():
-        col_proy = _buscar_columna(df.columns, COLUMNA_PROYECTO, CANDIDATAS_PROYECTO)
-        col_cel = _buscar_columna(df.columns, COLUMNA_CELULA, CANDIDATAS_CELULA)
-        if not (col_proy and col_cel):
-            continue
-        df = df[df[col_proy].notna()].copy()
-        df["_clave"] = df[col_proy].map(_normalizar)
-        df = df.drop_duplicates("_clave", keep="last")
-        print(f"  Hoja '{nombre_hoja}': proyecto = '{col_proy}', célula = '{col_cel}', "
-              f"{len(df)} componentes")
-        return df, col_proy, col_cel
-
-    columnas = {h: list(d.columns) for h, d in hojas.items()}
-    sys.exit(f"No se identificaron las columnas de proyecto y célula. Columnas: {columnas}. "
-             "Pon los nombres exactos en COLUMNA_PROYECTO y COLUMNA_CELULA.")
-
-
-# ---------------------------------------------------------------------------
-# Unión y Excel
-# ---------------------------------------------------------------------------
-def a_numero(valor):
-    try:
-        return float(valor)
-    except (TypeError, ValueError):
-        return valor
-
-
-def construir_tabla(proyectos, metricas, col_proy, col_cel):
-    por_clave = metricas.set_index("_clave")
-    extra_cols = [c for c in metricas.columns if c not in (col_proy, col_cel, "_clave")]
-    usadas, filas = set(), []
-
-    for i, p in enumerate(proyectos, 1):
-        print(f"  [{i}/{len(proyectos)}] {p['key']}".ljust(80), end="\r")
-        medidas, rama = medidas_proyecto(p["key"])
-        clave = next((c for c in (_normalizar(p["key"]), _normalizar(p["nombre"]))
-                      if c in por_clave.index), None)
-        fila = {
-            "Fuente": "SonarQube y métricas" if clave else "Solo SonarQube",
-            "Célula": por_clave.at[clave, col_cel] if clave else None,
-            "Componente": p["nombre"],
-            "Project key": p["key"],
-            "Nombre en métricas": por_clave.at[clave, col_proy] if clave else None,
-            "Rama medida": rama,
-            "Último análisis": p["ultimo_analisis"][:10] if p["ultimo_analisis"] else None,
-        }
-        fila.update({NOMBRES[m]: a_numero(medidas.get(m)) for m in METRICAS})
-        if clave:
-            usadas.add(clave)
-            fila.update({f"[métricas] {c}": por_clave.at[clave, c] for c in extra_cols})
-        filas.append(fila)
-    print()
-
-    for clave, r in por_clave.iterrows():
-        if clave in usadas:
-            continue
-        fila = {"Fuente": "Solo métricas", "Célula": r[col_cel], "Componente": r[col_proy],
-                "Nombre en métricas": r[col_proy]}
-        fila.update({f"[métricas] {c}": r[c] for c in extra_cols})
-        filas.append(fila)
-
-    return pd.DataFrame(filas)
-
-
-def escribir_excel(df):
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
-
-    info = pd.DataFrame([
-        ("Fecha de extracción", datetime.now().strftime("%Y-%m-%d %H:%M")),
-        ("Servidor SonarQube", SONAR_URL),
-        ("Rama medida", RAMA),
-        ("Archivo de métricas", ARCHIVO_METRICAS),
-        ("Componentes en SonarQube y métricas", int((df["Fuente"] == "SonarQube y métricas").sum())),
-        ("Componentes solo en SonarQube", int((df["Fuente"] == "Solo SonarQube").sum())),
-        ("Componentes solo en métricas", int((df["Fuente"] == "Solo métricas").sum())),
-    ], columns=["Dato", "Valor"])
-
-    with pd.ExcelWriter(ARCHIVO_SALIDA, engine="openpyxl") as writer:
-        for nombre, datos in {"Componentes": df, "Info": info}.items():
-            datos.to_excel(writer, sheet_name=nombre, index=False)
-            ws = writer.sheets[nombre]
-            ws.freeze_panes = "A2"
-            ws.auto_filter.ref = ws.dimensions
-            for celda in ws[1]:
-                celda.font = Font(bold=True, color="FFFFFF")
-                celda.fill = PatternFill("solid", fgColor="1F3864")
-                celda.alignment = Alignment(wrap_text=True, vertical="center")
-            for idx, col in enumerate(datos.columns, 1):
-                largo = max([len(str(col))] + [len(str(v)) for v in datos[col].head(200)])
-                ws.column_dimensions[get_column_letter(idx)].width = min(max(10, largo + 2), 50)
-
-
-def main():
-    if "TU-SERVIDOR" in SONAR_URL or not SONAR_TOKEN:
-        sys.exit("Configura SONAR_URL y la variable de entorno SONAR_TOKEN antes de ejecutar.")
-
-    print(f"1. Leyendo {ARCHIVO_METRICAS}...")
-    metricas, col_proy, col_cel = cargar_metricas()
-
-    print("2. Listando proyectos de SonarQube...")
-    proyectos = listar_proyectos()
-    print(f"   {len(proyectos)} proyectos.")
-
-    print("3. Consultando métricas por proyecto...")
-    df = construir_tabla(proyectos, metricas, col_proy, col_cel)
-
-    print("4. Escribiendo Excel...")
-    escribir_excel(df)
-    print(f"\nListo: {ARCHIVO_SALIDA}")
-    for fuente, n in df["Fuente"].value_counts().items():
-        print(f"   {fuente}: {n}")
-
-
-if __name__ == "__main__":
-    main()
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.props" Condition="Exists('..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.props')" />
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{1799623A-76FA-410B-9DFC-B3BEA293719D}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>TestReExportadorCesantias</RootNamespace>
+    <AssemblyName>TestReExportadorCesantias</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <ProjectTypeGuids>{3AC096D0-A1C2-E12C-1390-A8335801FDAB};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">15.0</VisualStudioVersion>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
+    <ReferencePath>$(ProgramFiles)\Common Files\microsoft shared\VSTT\$(VisualStudioVersion)\UITestExtensionPackages</ReferencePath>
+    <IsCodedUITest>False</IsCodedUITest>
+    <TestProjectType>UnitTest</TestProjectType>
+    <NuGetPackageImportStamp>
+    </NuGetPackageImportStamp>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Castle.Core, Version=5.0.0.0, Culture=neutral, PublicKeyToken=407dd0808d44fbdc, processorArchitecture=MSIL">
+      <HintPath>..\ReExportadorCesantias\packages\Castle.Core.5.1.1\lib\net462\Castle.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.VisualStudio.TestPlatform.TestFramework, Version=14.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\ReExportadorCesantias\packages\MSTest.TestFramework.2.2.10\lib\net45\Microsoft.VisualStudio.TestPlatform.TestFramework.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.VisualStudio.TestPlatform.TestFramework.Extensions, Version=14.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\ReExportadorCesantias\packages\MSTest.TestFramework.2.2.10\lib\net45\Microsoft.VisualStudio.TestPlatform.TestFramework.Extensions.dll</HintPath>
+    </Reference>
+    <Reference Include="Moq, Version=4.20.72.0, Culture=neutral, PublicKeyToken=69f491c39445e920, processorArchitecture=MSIL">
+      <HintPath>..\ReExportadorCesantias\packages\Moq.4.20.72\lib\net462\Moq.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\ReExportadorCesantias\packages\System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\ReExportadorCesantias\packages\System.Threading.Tasks.Extensions.4.5.4\lib\net461\System.Threading.Tasks.Extensions.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="ReexportadorCesantiasTests.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="app.config" />
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ReExportadorCesantias\ReExportadorCesantias.csproj">
+      <Project>{17D0B514-8339-487E-A980-704CAC134386}</Project>
+      <Name>ReExportadorCesantias</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VSToolsPath)\TeamTest\Microsoft.TestTools.targets" Condition="Exists('$(VSToolsPath)\TeamTest\Microsoft.TestTools.targets')" />
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>Este proyecto hace referencia a los paquetes NuGet que faltan en este equipo. Use la restauración de paquetes NuGet para descargarlos. Para obtener más información, consulte http://go.microsoft.com/fwlink/?LinkID=322105. El archivo que falta es {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.props')" Text="$([System.String]::Format('$(ErrorText)', '..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.props'))" />
+    <Error Condition="!Exists('..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.targets'))" />
+  </Target>
+  <Import Project="..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.targets" Condition="Exists('..\ReExportadorCesantias\packages\MSTest.TestAdapter.2.2.10\build\net46\MSTest.TestAdapter.targets')" />
+</Project>
