@@ -71,7 +71,7 @@ jobs:
       flattenFolders: true
 
   - task: reportgenerator@5
-    displayName: 'ReportGenerator1'
+    displayName: 'ReportGenerator'
     enabled: true
     inputs:
       reports: '$(System.DefaultWorkingDirectory)/TestResults/**/coverage.opencover.xml'
