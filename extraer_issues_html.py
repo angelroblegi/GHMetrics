@@ -58,10 +58,8 @@ jobs:
     inputs:
       command: 'test'
       projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
-      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
+      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover,cobertura" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
       publishTestResults: false
-  
-
 
   - task: CopyFiles@2
     displayName: 'Copy Files to TestResults'
@@ -69,6 +67,11 @@ jobs:
       Contents: '**/coverage.opencover.xml'
       TargetFolder: '$(System.DefaultWorkingDirectory)/TestResults/'
       flattenFolders: true
+
+  - task: PublishCodeCoverageResults@2
+    displayName: 'Publicar cobertura'
+    inputs:
+      summaryFileLocation: '$(System.DefaultWorkingDirectory)/TestResults/**/coverage.cobertura.xml'
 
   - task: reportgenerator@5
     displayName: 'ReportGenerator'
