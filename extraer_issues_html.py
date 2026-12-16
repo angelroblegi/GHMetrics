@@ -54,7 +54,7 @@ jobs:
     inputs:
       command: 'test'
       projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
-      arguments: '--configuration Release --collect:"XPlat Code Coverage" --logger "trx;LogFileName=results.trx" --results-directory $(System.DefaultWorkingDirectory)/TestResults -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
+      arguments: '--configuration Release --collect:"XPlat Code Coverage" --logger "trx;LogFileName=results.trx" --results-directory $(System.DefaultWorkingDirectory)/TestResults -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover,cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
       publishTestResults: false
 
   - task: SonarQubeAnalyze@5
@@ -72,6 +72,12 @@ jobs:
       testResultsFiles: '**/*.trx'
       searchFolder: '$(System.DefaultWorkingDirectory)/TestResults'
       testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
+
+  - task: PublishCodeCoverageResults@2
+    displayName: 'Publicar cobertura'
+    condition: succeededOrFailed()
+    inputs:
+      summaryFileLocation: '$(System.DefaultWorkingDirectory)/TestResults/**/coverage.cobertura.xml'
 
   - task: sonar-buildbreaker@8
     displayName: Break build on quality gate failure
