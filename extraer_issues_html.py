@@ -47,7 +47,6 @@ jobs:
 
   - task: DotNetCoreCLI@2
     displayName: 'Ejecutar pruebas unitarias con cobertura'
-    continueOnError: True
     enabled: True
     inputs:
       command: 'test'
