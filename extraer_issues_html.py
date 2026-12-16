@@ -33,7 +33,7 @@ jobs:
       extraProperties: |
         sonar.scm.exclusions.disabled=true
         sonar.verbose=true
-        sonar.cs.opencover.reportsPaths=$(Agent.TempDirectory)/**/coverage.opencover.xml
+        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/**/coverage.opencover.xml
         sonar.coverage.exclusions=**/AEL.Auditoria.ExportacionEventos.DurableFunction/Program.cs
         sonar.scanner.opts=-Xmx2048m
         sonar.scm.provider=git
@@ -54,8 +54,8 @@ jobs:
     inputs:
       command: 'test'
       projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
-      arguments: '--configuration Release --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
-      publishTestResults: true
+      arguments: '--configuration Release --collect:"XPlat Code Coverage" --logger "trx;LogFileName=results.trx" --results-directory $(System.DefaultWorkingDirectory)/TestResults -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
+      publishTestResults: false
 
   - task: SonarQubeAnalyze@5
     inputs:
@@ -63,6 +63,16 @@ jobs:
   - task: SonarQubePublish@5
     inputs:
       pollingTimeoutSec: '500'
+
+  - task: PublishTestResults@2
+    displayName: 'Publicar resultados de pruebas'
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: 'VSTest'
+      testResultsFiles: '**/*.trx'
+      searchFolder: '$(System.DefaultWorkingDirectory)/TestResults'
+      testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
+
   - task: sonar-buildbreaker@8
     displayName: Break build on quality gate failure
     inputs:
