@@ -24,6 +24,13 @@ jobs:
       projects: '$(solution)'
       feedsToUse: 'select'
 
+  - task: DotNetCoreCLI@2
+    displayName: 'Agregar coverlet.collector'
+    inputs:
+      command: 'custom'
+      custom: 'add'
+      arguments: '$(projectPath)/AEL.LiquidadorIndependientes.Test/AEL.LiquidadorIndependientes.Test.csproj package coverlet.collector --version 6.0.4'
+
   - task: SonarQubePrepare@7
     displayName: Prepare analysis on SonarQube
     inputs:
