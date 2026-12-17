@@ -1,6 +1,9 @@
 name: $(date:yyyy).$(date:MMdd)$(rev:.r)
+
 variables:
   sonarProject: 'AEL.LiquidadorIndependientes.Portal:Quality'
+  portalDir: '$(Build.SourcesDirectory)/AEL.LiquidadorIndependientes.Portal'
+
 jobs:
   - job: Job_1
     displayName: Trabajo de agente 1
@@ -9,30 +12,29 @@ jobs:
     steps:
       - checkout: self
         clean: true
+        fetchDepth: 0
 
       - task: NodeTool@0
         displayName: Select Nodejs 24
         inputs:
           versionSpec: '24.x'
-    steps:
-- powershell: |
-   @"
-   @pandora:registry=https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/Pandora/npm/registry/
-   always-auth=true
-   "@ | Out-File -FilePath .npmrc -Encoding utf8
-  displayName: 'Preparar .npmrc para Azure Artifacts'
+
+      - powershell: |
+          Set-Content -Path '$(portalDir)/.npmrc' -Value '@pandora:registry=https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/Pandora/npm/registry/' -Encoding ascii
+        displayName: 'Preparar .npmrc para Azure Artifacts'
+
       - task: npmAuthenticate@0
         displayName: 'npm Authenticate'
         inputs:
-          workingFile: '$(Build.SourcesDirectory)/AEL.LiquidadorIndependientes.Portal/.npmrc'
+          workingFile: '$(portalDir)/.npmrc'
 
       - task: Bash@3
         displayName: Install Dependencies
         inputs:
           targetType: 'inline'
           script: |
-            npm install
-          workingDirectory: '$(Build.SourcesDirectory)/AEL.LiquidadorIndependientes.Portal'
+            npm ci
+          workingDirectory: '$(portalDir)'
 
       - task: Bash@3
         displayName: Run Tests
@@ -45,7 +47,7 @@ jobs:
               --test-reporter=spec --test-reporter-destination=stdout \
               --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
               "__test__/**/*.test.js"
-          workingDirectory: '$(Build.SourcesDirectory)/AEL.LiquidadorIndependientes.Portal'
+          workingDirectory: '$(portalDir)'
 
       - task: SonarQubePrepare@7
         displayName: Prepare analysis on SonarQube
@@ -81,3 +83,4 @@ jobs:
 
       - task: PostBuildCleanup@3
         displayName: Clean Agent Directories
+        condition: always()
