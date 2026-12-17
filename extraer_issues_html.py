@@ -1,84 +1,83 @@
-name: $(date:yyyyMMdd)$(rev:.r)
+name: $(date:yyyy).$(date:MMdd)$(rev:.r)
 variables:
-  solution: 'AEL.DistribucionExcedentes/AEL.DistribucionExcedentes.slnx'
-  projectPath: '$(Build.SourcesDirectory)/AEL.DistribucionExcedentes'
-  sonarProject: 'AEL.DistribucionExcedentes.Function'
+  sonarProject: 'AEL.LiquidadorIndependientes.Portal:Quality'
 jobs:
-- job: Job_1
-  displayName: Agent job 1
-  pool:
-    name: DEV
-  steps:
-  - checkout: self
-    clean: true
+  - job: Job_1
+    displayName: Trabajo de agente 1
+    pool:
+      name: DEV
+    steps:
+      - checkout: self
+        clean: true
 
-  - task: UseDotNet@2
-    inputs:
-      packageType: 'sdk'
-      version: '10.x'
+      - task: NodeTool@0
+        displayName: Select Nodejs 24
+        inputs:
+          versionSpec: '24.x'
+    steps:
+- powershell: |
+   @"
+   @pandora:registry=https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/Pandora/npm/registry/
+   always-auth=true
+   "@ | Out-File -FilePath .npmrc -Encoding utf8
+  displayName: 'Preparar .npmrc para Azure Artifacts'
+      - task: npmAuthenticate@0
+        displayName: 'npm Authenticate'
+        inputs:
+          workingFile: '$(Build.SourcesDirectory)/AEL.LiquidadorIndependientes.Portal/.npmrc'
 
-  - task: NuGetAuthenticate@1
-    inputs:
-      nuGetServiceConnections: 'Feed_Transversales_Auditoria'
+      - task: Bash@3
+        displayName: Install Dependencies
+        inputs:
+          targetType: 'inline'
+          script: |
+            npm install
+          workingDirectory: '$(Build.SourcesDirectory)/AEL.LiquidadorIndependientes.Portal'
 
-  - task: DotNetCoreCLI@2
-    displayName: 'Restore NuGet Packages'
-    inputs:
-      command: 'restore'
-      projects: '$(solution)'
-      feedsToUse: 'select'
+      - task: Bash@3
+        displayName: Run Tests
+        inputs:
+          targetType: 'inline'
+          script: |
+            mkdir -p coverage
+            node --test \
+              --experimental-test-coverage \
+              --test-reporter=spec --test-reporter-destination=stdout \
+              --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+              "__test__/**/*.test.js"
+          workingDirectory: '$(Build.SourcesDirectory)/AEL.LiquidadorIndependientes.Portal'
 
-  - task: DotNetCoreCLI@2
-    displayName: 'Agregar coverlet.collector'
-    inputs:
-      command: 'custom'
-      custom: 'add'
-      arguments: '$(projectPath)/AEL.DistribucionExcedentes.Tests/AEL.DistribucionExcedentes.Tests.csproj package coverlet.collector --version 6.0.4'
+      - task: SonarQubePrepare@7
+        displayName: Prepare analysis on SonarQube
+        inputs:
+          SonarQube: 'SonarQube'
+          scannerMode: 'cli'
+          configMode: 'manual'
+          cliProjectKey: '$(sonarProject)'
+          cliProjectName: '$(sonarProject)'
+          cliProjectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+          cliSources: 'AEL.LiquidadorIndependientes.Portal'
+          extraProperties: |
+            sonar.exclusions=**/node_modules/**,**/dist/**,**/coverage/**,**/__test__/**
+            sonar.tests=AEL.LiquidadorIndependientes.Portal/__test__
+            sonar.test.inclusions=**/*.test.js
+            sonar.javascript.lcov.reportPaths=AEL.LiquidadorIndependientes.Portal/coverage/lcov.info
+            sonar.scm.provider=git
 
-  - task: SonarQubePrepare@7
-    displayName: Prepare analysis on SonarQube
-    inputs:
-      SonarQube: 'SonarQube'
-      scannerMode: 'dotnet'
-      projectKey: '$(sonarProject)'
-      projectName: '$(sonarProject)'
-      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      extraProperties: |
-        sonar.exclusions=**/bin/**,**/obj/**
-        sonar.coverage.exclusions=**/Program.cs,**/*.Tests/**
-        sonar.cs.opencover.reportsPaths=$(Agent.TempDirectory)/**/coverage.opencover.xml
-        sonar.scm.provider=git
+      - task: SonarQubeAnalyze@7
+        displayName: Run Code Analysis
+        inputs:
+          jdkversion: 'JAVA_HOME_21_X64'
 
-  - task: DotNetCoreCLI@2
-    displayName: Build project
-    inputs:
-      command: 'build'
-      projects: '$(solution)'
-      arguments: '--configuration Release --no-restore'
+      - task: SonarQubePublish@7
+        displayName: Publish Quality Gate Result
+        inputs:
+          pollingTimeoutSec: 500
 
-  - task: DotNetCoreCLI@2
-    displayName: 'Ejecutar pruebas unitarias con cobertura'
-    enabled: True
-    inputs:
-      command: 'test'
-      projects: '$(projectPath)/AEL.DistribucionExcedentes.Tests/AEL.DistribucionExcedentes.Tests.csproj'
-      arguments: '--configuration Release --no-build --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover'
-      publishTestResults: true
+      - task: sonar-buildbreaker@8
+        displayName: Break build on quality gate failure
+        inputs:
+          SonarQube: 'SonarQube'
 
-  - task: SonarQubeAnalyze@7
-    displayName: Run Code Analysis
-    inputs:
-      jdkversion: 'JAVA_HOME_21_X64'
-
-  - task: SonarQubePublish@7
-    displayName: Publish Quality Gate Result
-    inputs:
-      pollingTimeoutSec: 500
-
-  - task: sonar-buildbreaker@8
-    displayName: Break build on quality gate failure
-    inputs:
-      SonarQube: 'SonarQube'
-
-  - task: PostBuildCleanup@3
-    displayName: Clean Agent Directories
+      - task: PostBuildCleanup@3
+        displayName: Clean Agent Directories
