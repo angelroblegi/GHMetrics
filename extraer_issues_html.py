@@ -1,26 +1,88 @@
-2026-12-17T19:12:54.4618974Z ##[section]Starting: Install Dependencies
-2026-12-17T19:12:54.4635691Z ==============================================================================
-2026-12-17T19:12:54.4635841Z Task         : Bash
-2026-12-17T19:12:54.4635927Z Description  : Run a Bash script on macOS, Linux, or Windows
-2026-12-17T19:12:54.4636031Z Version      : 3.285.0
-2026-12-17T19:12:54.4636107Z Author       : Microsoft Corporation
-2026-12-17T19:12:54.4636196Z Help         : https://docs.microsoft.com/azure/devops/pipelines/tasks/utility/bash
-2026-12-17T19:12:54.4636300Z ==============================================================================
-2026-12-17T19:12:54.9249849Z Generating script.
-2026-12-17T19:12:54.9708138Z Script contents:
-2026-12-17T19:12:54.9708648Z npm install
-2026-12-17T19:12:54.9746368Z [command]"C:\Program Files\Git\bin\bash.exe" -c pwd
-2026-12-17T19:12:55.1977396Z /c/AG/dev/d_9/_work/_temp
-2026-12-17T19:12:55.2119345Z 
-2026-12-17T19:12:55.2164090Z [command]"C:\Program Files\Git\bin\bash.exe" -c pwd
-2026-12-17T19:12:55.4797092Z /c/AG/dev/d_9/_work
-2026-12-17T19:12:55.5000377Z 
-2026-12-17T19:12:55.5025784Z ========================== Starting Command Output ===========================
-2026-12-17T19:12:55.5055487Z [command]"C:\Program Files\Git\bin\bash.exe" /c/AG/dev/d_9/_work/_temp/754b342d-7441-4d3b-892d-ae72af0da267.sh
-2026-12-17T19:13:09.3672075Z npm error code E403
-2026-12-17T19:13:09.3674134Z npm error 403 403 Forbidden - GET https://pkgs.dev.azure.com/AEL-Fanaia/_packaging/Pandora/npm/registry/@pandora%2fpandoraui - User '***' lacks permission to complete this action. You need to have 'ReadPackages'.
-2026-12-17T19:13:09.3676442Z npm error 403 In most cases, you or one of your dependencies are requesting a package version that is forbidden by your security policy, or on a server you do not have access to.
-2026-12-17T19:13:09.3695940Z npm error A complete log of this run can be found in: C:\Users\adminbuildtfs\AppData\Local\npm-cache\_logs\2026-12-17T19_12_58_103Z-debug-0.log
-2026-12-17T19:13:09.5203258Z 
-2026-12-17T19:13:09.5278550Z ##[error]Bash exited with code '1'.
-2026-12-17T19:13:09.5529041Z ##[section]Finishing: Install Dependencies
+name: $(date:yyyyMMdd)$(rev:.r)
+jobs:
+- job: Job_1
+  displayName: Agent job 1
+  pool:
+    name: DEV
+  steps:
+  - checkout: self
+    clean: true 
+
+  - task: UseDotNet@2
+    inputs:
+        packageType: 'sdk'
+        version: '10.x'
+
+  - task: NuGetAuthenticate@1
+  - task: DotNetCoreCLI@2
+    displayName: 'Restore NuGet Packages'
+    inputs:
+      command: 'restore'
+      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.slnx'
+      feedsToUse: 'config'
+      nugetConfigPath: 'nuget.config'
+ 
+  - task: SonarQubePrepare@5
+    displayName: Prepare analysis on SonarQube
+    inputs:
+      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
+      scannerMode: 'MSBuild'
+      projectKey: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
+      projectName: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
+      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+      extraProperties: |
+        sonar.scm.exclusions.disabled=true
+        sonar.verbose=true
+        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/**/coverage.opencover.xml
+        sonar.coverage.exclusions=**/AEL.Auditoria.ExportacionEventos.DurableFunction/Program.cs
+        sonar.scanner.opts=-Xmx2048m
+        sonar.scm.provider=git
+        sonar.inclusions=**/*.cs
+        sonar.cpd.cross_project=false
+        
+  - task: DotNetCoreCLI@2
+    displayName: Build project
+    inputs:
+      command: 'build'
+      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.csproj'
+      arguments: '--configuration Release --no-restore'
+
+  - task: DotNetCoreCLI@2
+    displayName: 'Ejecutar pruebas unitarias con cobertura'
+    continueOnError: True
+    enabled: True
+    inputs:
+      command: 'test'
+      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
+      arguments: '--configuration Release --collect:"XPlat Code Coverage" --logger "trx;LogFileName=results.trx" --results-directory $(System.DefaultWorkingDirectory)/TestResults -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover,cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
+      publishTestResults: false
+
+  - task: SonarQubeAnalyze@5
+    inputs:
+      jdkversion: 'JAVA_HOME_17_X64'
+  - task: SonarQubePublish@5
+    inputs:
+      pollingTimeoutSec: '500'
+
+  - task: PublishTestResults@2
+    displayName: 'Publicar resultados de pruebas'
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: 'VSTest'
+      testResultsFiles: '**/*.trx'
+      searchFolder: '$(System.DefaultWorkingDirectory)/TestResults'
+      testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
+
+  - task: PublishCodeCoverageResults@2
+    displayName: 'Publicar cobertura'
+    condition: succeededOrFailed()
+    inputs:
+      summaryFileLocation: '$(System.DefaultWorkingDirectory)/TestResults/**/coverage.cobertura.xml'
+
+  - task: sonar-buildbreaker@8
+    displayName: Break build on quality gate failure
+    inputs:
+      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
+
+  - task: PostBuildCleanup@3
+    displayName: Clean Agent Directories
