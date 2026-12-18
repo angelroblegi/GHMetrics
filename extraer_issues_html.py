@@ -1,14 +1,104 @@
-2026-12-18T14:23:50.5507874Z ##[section]Starting: Copiar resultados de cobertura
-2026-12-18T14:23:50.5602177Z ==============================================================================
-2026-12-18T14:23:50.5602668Z Task         : Copy files
-2026-12-18T14:23:50.5602905Z Description  : Copy files from a source folder to a target folder using patterns matching file paths (not folder paths)
-2026-12-18T14:23:50.5603361Z Version      : 2.284.0
-2026-12-18T14:23:50.5603583Z Author       : Microsoft Corporation
-2026-12-18T14:23:50.5603842Z Help         : https://docs.microsoft.com/azure/devops/pipelines/tasks/utility/copy-files
-2026-12-18T14:23:50.5604172Z ==============================================================================
-2026-12-18T14:23:52.1992398Z found 4 files
-2026-12-18T14:23:52.2020907Z Copying C:\AG\dev\d_1\_work\_temp\9e87d398-5e5c-4381-823f-9bfb52ae5b84\coverage.cobertura.xml to C:\AG\dev\d_1\_work\11\a\coverage\coverage.cobertura.xml
-2026-12-18T14:23:52.2184136Z Copying C:\AG\dev\d_1\_work\_temp\9e87d398-5e5c-4381-823f-9bfb52ae5b84\coverage.opencover.xml to C:\AG\dev\d_1\_work\11\a\coverage\coverage.opencover.xml
-2026-12-18T14:23:52.2356895Z File C:\AG\dev\d_1\_work\_temp\adminbuildtfs_HIROSHIMA02S_2026-12-18_09_22_08\In\HIROSHIMA02S\coverage.cobertura.xml already exist at C:\AG\dev\d_1\_work\11\a\coverage\coverage.cobertura.xml
-2026-12-18T14:23:52.2358335Z File C:\AG\dev\d_1\_work\_temp\adminbuildtfs_HIROSHIMA02S_2026-12-18_09_22_08\In\HIROSHIMA02S\coverage.opencover.xml already exist at C:\AG\dev\d_1\_work\11\a\coverage\coverage.opencover.xml
-2026-12-18T14:23:52.2739304Z ##[section]Finishing: Copiar resultados de cobertura
+name: $(date:yyyyMMdd)$(rev:.r)
+
+variables:
+  buildConfiguration: 'Release'
+  sonarProject: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
+  solution: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.slnx'
+  testProject: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
+
+jobs:
+- job: Job_1
+  displayName: Agent job 1
+  pool:
+    name: DEV
+  steps:
+  - checkout: self
+    clean: true
+    fetchDepth: 0
+
+  - task: UseDotNet@2
+    displayName: 'Usar .NET 10 SDK'
+    inputs:
+      packageType: 'sdk'
+      version: '10.x'
+
+  - task: NuGetAuthenticate@1
+    displayName: 'NuGet Authenticate'
+
+  - task: DotNetCoreCLI@2
+    displayName: 'Restore NuGet Packages'
+    inputs:
+      command: 'restore'
+      projects: '$(solution)'
+      feedsToUse: 'config'
+      nugetConfigPath: 'nuget.config'
+
+  - task: SonarQubePrepare@7
+    displayName: 'Prepare analysis on SonarQube'
+    inputs:
+      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
+      scannerMode: 'dotnet'
+      projectKey: '$(sonarProject)'
+      projectName: '$(sonarProject)'
+      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+      extraProperties: |
+        sonar.cs.opencover.reportsPaths=$(Agent.TempDirectory)/**/coverage.opencover.xml
+        sonar.cs.vstest.reportsPaths=$(Agent.TempDirectory)/*.trx
+        sonar.coverage.exclusions=**/AEL.Auditoria.ExportacionEventos.DurableFunction/Program.cs
+        sonar.inclusions=**/*.cs
+        sonar.scm.exclusions.disabled=true
+        sonar.scm.provider=git
+        sonar.cpd.cross_project=false
+
+  - task: DotNetCoreCLI@2
+    displayName: 'Build project'
+    inputs:
+      command: 'build'
+      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.csproj'
+      arguments: '--configuration $(buildConfiguration) --no-restore'
+
+  - task: DotNetCoreCLI@2
+    displayName: 'Ejecutar pruebas unitarias con cobertura'
+    inputs:
+      command: 'test'
+      projects: '$(testProject)'
+      arguments: '--configuration $(buildConfiguration) --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover,cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
+      publishTestResults: true
+      testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
+
+  - task: SonarQubeAnalyze@7
+    displayName: 'Run Code Analysis'
+    inputs:
+      jdkversion: 'JAVA_HOME_21_X64'
+
+  - task: SonarQubePublish@7
+    displayName: 'Publish Quality Gate Result'
+    inputs:
+      pollingTimeoutSec: '500'
+
+  - task: CopyFiles@2
+    displayName: 'Copiar resultados de cobertura'
+    condition: succeededOrFailed()
+    inputs:
+      SourceFolder: '$(Agent.TempDirectory)'
+      Contents: |
+        **/coverage.cobertura.xml
+        **/coverage.opencover.xml
+        !**/In/**
+      TargetFolder: '$(Build.ArtifactStagingDirectory)/coverage'
+      flattenFolders: true
+
+  - task: PublishCodeCoverageResults@2
+    displayName: 'Publicar cobertura'
+    condition: succeededOrFailed()
+    inputs:
+      summaryFileLocation: '$(Build.ArtifactStagingDirectory)/coverage/coverage.cobertura.xml'
+
+  - task: sonar-buildbreaker@8
+    displayName: 'Break build on quality gate failure'
+    inputs:
+      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
+
+  - task: PostBuildCleanup@3
+    displayName: 'Clean Agent Directories'
+    condition: always()
