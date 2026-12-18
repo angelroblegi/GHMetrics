@@ -1,99 +1,104 @@
-<Project Sdk="Microsoft.NET.Sdk">
+name: $(date:yyyyMMdd)$(rev:.r)
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+variables:
+  buildConfiguration: 'Release'
+  sonarProject: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
+  solution: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.slnx'
+  testProject: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
 
-    <IsPackable>false</IsPackable>
-    <IsTestProject>true</IsTestProject>
-    <PreserveCompilationContext>true</PreserveCompilationContext>
-  </PropertyGroup>
+jobs:
+- job: Job_1
+  displayName: Agent job 1
+  pool:
+    name: DEV
+  steps:
+  - checkout: self
+    clean: true
+    fetchDepth: 0
 
-  <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="10.0.1" />
-    <PackageReference Include="AEL.Auditoria.Extensions" Version="150549.0.0-PBI336365" />
-    <PackageReference Include="AEL.Auditoria.Libreria" Version="150549.0.0-PBI336365" />
-    <PackageReference Include="FluentAssertions" Version="8.9.0" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.9" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.4.0" />
-    <PackageReference Include="Moq" Version="4.20.72" />
-    <PackageReference Include="xunit" Version="2.5.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
-  </ItemGroup>
+  - task: UseDotNet@2
+    displayName: 'Usar .NET 10 SDK'
+    inputs:
+      packageType: 'sdk'
+      version: '10.x'
 
-  <ItemGroup>
-    <ProjectReference Include="..\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj" AdditionalProperties="_FunctionsBuildEnabled=false" />
-    <Compile Include="../../Diagnosticos/Pruebas/DiagnosticosArranqueCoberturaTests.cs" Link="Architecture/DiagnosticosArranqueCoberturaTests.cs" />
-  </ItemGroup>
+  - task: NuGetAuthenticate@1
+    displayName: 'NuGet Authenticate'
 
-  <ItemGroup>
-    <Using Include="Xunit" />
-  </ItemGroup>
+  - task: DotNetCoreCLI@2
+    displayName: 'Restore NuGet Packages'
+    inputs:
+      command: 'restore'
+      projects: '$(solution)'
+      feedsToUse: 'config'
+      nugetConfigPath: 'nuget.config'
 
-</Project>
-CSPROJ PROYECTO
+  - task: SonarQubePrepare@7
+    displayName: 'Prepare analysis on SonarQube'
+    inputs:
+      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
+      scannerMode: 'dotnet'
+      projectKey: '$(sonarProject)'
+      projectName: '$(sonarProject)'
+      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+      extraProperties: |
+        sonar.cs.opencover.reportsPaths=$(Agent.TempDirectory)/**/coverage.opencover.xml
+        sonar.cs.vstest.reportsPaths=$(Agent.TempDirectory)/*.trx
+        sonar.coverage.exclusions=**/AEL.Auditoria.ExportacionEventos.DurableFunction/Program.cs
+        sonar.inclusions=**/*.cs
+        sonar.scm.exclusions.disabled=true
+        sonar.scm.provider=git
+        sonar.cpd.cross_project=false
 
-<Project Sdk="Microsoft.NET.Sdk">
+  - task: DotNetCoreCLI@2
+    displayName: 'Build project'
+    inputs:
+      command: 'build'
+      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.csproj'
+      arguments: '--configuration $(buildConfiguration) --no-restore'
 
-	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
-		<AzureFunctionsVersion>v4</AzureFunctionsVersion>
-		<OutputType>Exe</OutputType>
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
-	</PropertyGroup>
+  - task: DotNetCoreCLI@2
+    displayName: 'Ejecutar pruebas unitarias con cobertura'
+    inputs:
+      command: 'test'
+      projects: '$(testProject)'
+      arguments: '--configuration $(buildConfiguration) /p:DebugType=portable /p:DebugSymbols=true /p:ContinuousIntegrationBuild=false /p:DeterministicSourcePaths=false --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover,cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[AEL.Auditoria.ExportacionEventos.DurableFunction]*'
+      publishTestResults: true
+      testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
 
-	<ItemGroup>
-		<FrameworkReference Include="Microsoft.AspNetCore.App" />
-		<PackageReference Include="Microsoft.ApplicationInsights" Version="3.1.2" />
-		<PackageReference Include="AEL.Auditoria.Extensions" Version="150549.0.0-PBI336365" />
-		<PackageReference Include="AEL.Auditoria.Libreria" Version="150549.0.0-PBI336365" />
-		<PackageReference Include="Azure.Search.Documents" Version="11.6.1" />
-		<PackageReference Include="Azure.Data.Tables" Version="12.11.0" />
-		<PackageReference Include="Azure.Storage.Blobs" Version="12.29.1" />
-		<PackageReference Include="Azure.Storage.Files.Shares" Version="12.27.1" />
-		<PackageReference Include="Azure.Storage.Queues" Version="12.27.1" />
-		<PackageReference Include="DocumentFormat.OpenXml" Version="3.1.1" />
-		<PackageReference Include="Microsoft.Azure.AppConfiguration.Functions.Worker" Version="8.6.0" />
-		<PackageReference Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
-		<PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.DurableTask" Version="1.18.0" />
-		<PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore" Version="2.1.0" />
-		<PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.Storage.Queues" Version="5.5.4" />
-		<PackageReference Include="Microsoft.Azure.Functions.Worker.OpenTelemetry" Version="1.2.0" />
-		<PackageReference Include="Microsoft.Azure.Functions.Worker.Sdk" OutputItemType="Analyzer" PrivateAssets="all" Version="2.0.7" />
-		<PackageReference Include="Microsoft.DurableTask.Client.Grpc" Version="1.25.0" />
-		<PackageReference Include="Microsoft.DurableTask.Worker.Grpc" Version="1.25.0" />
-		<PackageReference Include="Microsoft.Extensions.Azure" Version="1.14.0" />
-		<PackageReference Include="Microsoft.Extensions.Configuration.AzureAppConfiguration" Version="8.6.0" />
-		<PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="9.0.0" />
-		<PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.15.3" />
-		<PackageReference Include="Azure.Monitor.OpenTelemetry.Exporter" Version="1.8.0" />
-		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.13" />
-	</ItemGroup>
+  - task: SonarQubeAnalyze@7
+    displayName: 'Run Code Analysis'
+    inputs:
+      jdkversion: 'JAVA_HOME_21_X64'
 
-	<ItemGroup>
-		<InternalsVisibleTo Include="AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest" />
-	</ItemGroup>
+  - task: SonarQubePublish@7
+    displayName: 'Publish Quality Gate Result'
+    inputs:
+      pollingTimeoutSec: '500'
 
-	<ItemGroup>
-		<Compile Include="../../Diagnosticos/ErroresConfiguracion.cs" Link="Diagnosticos/ErroresConfiguracion.cs" />
-		<Compile Include="../../Diagnosticos/DiagnosticosArranque.cs" Link="Diagnosticos/DiagnosticosArranque.cs" />
-	</ItemGroup>
-	<ItemGroup>
-		<Compile Include="../../ConfiguracionCompartida/OrigenConfiguracionAuditoria.cs" Link="Configuracion/OrigenConfiguracionAuditoria.cs" />
-		<None Remove="auditoria.config.json" />
-		<Content Remove="auditoria.config.json" />
-		<Content Include="auditoria.config.json" Condition="Exists('auditoria.config.json')">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-		</Content>
-		<None Remove="auditoriaQA.config.json" />
-		<Content Remove="auditoriaQA.config.json" />
-		<Content Include="auditoriaQA.config.json" Condition="Exists('auditoriaQA.config.json')">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-		</Content>
-	</ItemGroup>
-</Project>
+  - task: CopyFiles@2
+    displayName: 'Copiar resultados de cobertura'
+    condition: succeededOrFailed()
+    inputs:
+      SourceFolder: '$(Agent.TempDirectory)'
+      Contents: |
+        **/coverage.cobertura.xml
+        **/coverage.opencover.xml
+        !**/In/**
+      TargetFolder: '$(Build.ArtifactStagingDirectory)/coverage'
+      flattenFolders: true
+
+  - task: PublishCodeCoverageResults@2
+    displayName: 'Publicar cobertura'
+    condition: succeededOrFailed()
+    inputs:
+      summaryFileLocation: '$(Build.ArtifactStagingDirectory)/coverage/coverage.cobertura.xml'
+
+  - task: sonar-buildbreaker@8
+    displayName: 'Break build on quality gate failure'
+    inputs:
+      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
+
+  - task: PostBuildCleanup@3
+    displayName: 'Clean Agent Directories'
+    condition: always()
