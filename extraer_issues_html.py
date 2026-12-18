@@ -1,86 +1,67 @@
-name: $(date:yyyyMMdd)$(rev:.r)
+Log ejecutar pruebas
 
-variables:
-  buildConfiguration: 'Release'
-  sonarProject: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
-  solution: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.slnx'
-  testProject: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
+2026-12-18T13:54:02.1461668Z ##[section]Starting: Ejecutar pruebas unitarias con cobertura
+2026-12-18T13:54:02.1482037Z ==============================================================================
+2026-12-18T13:54:02.1482202Z Task         : .NET Core
+2026-12-18T13:54:02.1482278Z Description  : Build, test, package, or publish a dotnet application, or run a custom dotnet command
+2026-12-18T13:54:02.1482404Z Version      : 2.281.1
+2026-12-18T13:54:02.1482506Z Author       : Microsoft Corporation
+2026-12-18T13:54:02.1482584Z Help         : https://docs.microsoft.com/azure/devops/pipelines/tasks/build/dotnet-core-cli
+2026-12-18T13:54:02.1482703Z ==============================================================================
+2026-12-18T13:54:03.1770414Z [command]C:\WINDOWS\system32\chcp.com 65001
+2026-12-18T13:54:03.2401934Z Active code page: 65001
+2026-12-18T13:54:03.2426276Z Info: .NET Core SDK/runtime 2.2 and 3.0 are now End of Life(EOL) and have been removed from all hosted agents. If you're using these SDK/runtimes on hosted agents, kindly upgrade to newer versions which are not EOL, or else use UseDotNet task to install the required version.
+2026-12-18T13:54:03.5058577Z [command]C:\AG\dev\d_7\_work\_tool\dotnet\dotnet.exe test C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj --logger trx --results-directory C:\AG\dev\d_7\_work\_temp --configuration Release "--collect:XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None
+2026-12-18T13:54:04.8279676Z   Determining projects to restore...
+2026-12-18T13:54:05.7783178Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj : warning NU1510: PackageReference Microsoft.Extensions.Options.ConfigurationExtensions will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj]
+2026-12-18T13:54:06.4685528Z   Restored C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj (in 788 ms).
+2026-12-18T13:54:06.4716535Z   Restored C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj (in 788 ms).
+2026-12-18T13:54:07.1303823Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj : warning NU1510: PackageReference Microsoft.Extensions.Options.ConfigurationExtensions will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+2026-12-18T13:56:02.0044064Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Modelos\FiltrosJson.cs(9,24): warning CS8618: Non-nullable property 'Filtros' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0045533Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Modelos\FiltrosJson.cs(12,29): warning CS8618: Non-nullable property 'Ordenamiento' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0047961Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Modelos\FiltrosJson.cs(13,23): warning CS8618: Non-nullable property 'formato' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0048667Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Orquestador\ExportacionOrquestador.cs(149,30): warning CS0168: The variable 'ex' is declared but never used [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0049641Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Orquestador\ExportacionOrquestador.cs(162,22): warning CS8602: Dereference of a possibly null reference. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0050732Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Orquestador\ExportacionOrquestador.cs(166,22): warning CS8602: Dereference of a possibly null reference. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0051520Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Utilidades\Implementacion\IndexadorEventos.cs(313,20): warning CS8619: Nullability of reference types in value of type '(bool flowControl, ResultadoConsultaEventos? value)' doesn't match target type '(bool flowControl, ResultadoConsultaEventos value)'. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0052263Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Orquestador\ExportacionOrquestador.cs(406,30): warning CS0168: The variable 'e' is declared but never used [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0053039Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\obj\Release\net10.0\Microsoft.AspNetCore.App.SourceGenerators\Microsoft.AspNetCore.SourceGenerators.PublicProgramSourceGenerator\PublicTopLevelProgram.Generated.g.cs(5,22): warning S1118: Add a 'protected' constructor or the 'static' keyword to the class declaration. (https://rules.sonarsource.com/csharp/RSPEC-1118) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0054454Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\obj\Release\net10.0\Microsoft.AspNetCore.App.SourceGenerators\Microsoft.AspNetCore.SourceGenerators.PublicProgramSourceGenerator\PublicTopLevelProgram.Generated.g.cs(5,22): warning S3903: Move 'Program' into a named namespace. (https://rules.sonarsource.com/csharp/RSPEC-3903) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0055552Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Configuracion\AuditoriaConfigurationSnapshot.cs(579,9): warning S125: Remove this commented out code. (https://rules.sonarsource.com/csharp/RSPEC-125) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0056386Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\obj\Release\net10.0\Microsoft.Azure.Functions.Worker.Sdk.Generators\Microsoft.Azure.Functions.Worker.Sdk.Generators.FunctionMetadataProviderGenerator\GeneratedFunctionMetadataProvider.g.cs(26,38): warning S1192: Define a constant instead of using this literal '{""name"":""entrada"",""type"":""activityTrigger"",""direction"":""In""}' 8 times. (https://rules.sonarsource.com/csharp/RSPEC-1192) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0057342Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\obj\Release\net10.0\Microsoft.Azure.Functions.Worker.Sdk.Generators\Microsoft.Azure.Functions.Worker.Sdk.Generators.FunctionMetadataProviderGenerator\GeneratedFunctionMetadataProvider.g.cs(30,28): warning S1192: Define a constant instead of using this literal 'dotnet-isolated' 10 times. (https://rules.sonarsource.com/csharp/RSPEC-1192) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0058336Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\obj\Release\net10.0\Microsoft.Azure.Functions.Worker.Sdk.Generators\Microsoft.Azure.Functions.Worker.Sdk.Generators.FunctionMetadataProviderGenerator\GeneratedFunctionMetadataProvider.g.cs(34,30): warning S1192: Define a constant instead of using this literal 'AEL.Auditoria.ExportacionEventos.DurableFunction.dll' 10 times. (https://rules.sonarsource.com/csharp/RSPEC-1192) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0059374Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Program.cs(1,1): warning S3776: Refactor this top-level file to reduce its Cognitive Complexity from 29 to the 15 allowed. (https://rules.sonarsource.com/csharp/RSPEC-3776) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0060186Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Configuracion\AuditoriaConfigurationSnapshot.cs(525,41): warning S1192: Define a constant instead of using this literal 'CLAVE_OBLIGATORIA_AUSENTE' 4 times. (https://rules.sonarsource.com/csharp/RSPEC-1192) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0061242Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\obj\Release\net10.0\Microsoft.Azure.Functions.Worker.Sdk.Generators\Microsoft.Azure.Functions.Worker.Sdk.Generators.FunctionExecutorGenerator\GeneratedFunctionExecutor.g.cs(111,17): warning S3626: Remove this redundant jump. (https://rules.sonarsource.com/csharp/RSPEC-3626) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0062040Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Utilidades\Implementacion\ServicioAlmacenamientoBlobs.cs(155,21): warning S1066: Merge this if statement with the enclosing one. (https://rules.sonarsource.com/csharp/RSPEC-1066) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.0062790Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\Utilidades\Implementacion\ServicioAlmacenamientoBlobs.cs(155,26): warning S2589: Change this condition so that it does not always evaluate to 'False'. (https://rules.sonarsource.com/csharp/RSPEC-2589) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.csproj]
+2026-12-18T13:56:02.2099518Z   AEL.Auditoria.ExportacionEventos.DurableFunction -> C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction\bin\Release\net10.0\AEL.Auditoria.ExportacionEventos.DurableFunction.dll
+2026-12-18T13:56:02.2573840Z   Sonar: (AEL.Auditoria.ExportacionEventos.DurableFunction.csproj) Project processed successfully
+2026-12-18T13:56:09.7665669Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\Utilidades\IndexadorEventosTests.cs(354,41): warning CS8765: Nullability of type of parameter 'llave' doesn't match overridden member (possibly because of nullability attributes). [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj]
+2026-12-18T13:56:09.7666692Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\Utilidades\GeneradorArchivoTests.cs(95,28): warning CS8602: Dereference of a possibly null reference. [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj]
+2026-12-18T13:56:09.7667564Z C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\Architecture\DiagnosticosDeArranqueTests.cs(37,9): warning xUnit2012: Do not use Assert.False() to check if a value exists in a collection. Use Assert.DoesNotContain instead. (https://xunit.net/xunit.analyzers/rules/xUnit2012) [C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj]
+2026-12-18T13:56:10.2690086Z   AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest -> C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\bin\Release\net10.0\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.dll
+2026-12-18T13:56:10.7442913Z   Sonar: (AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj) Project processed successfully
+2026-12-18T13:56:10.7499760Z Test run for C:\AG\dev\d_7\_work\32\s\AEL.Auditoria.ExportacionEventos.DurableFunction\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest\bin\Release\net10.0\AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.dll (.NETCoreApp,Version=v10.0)
+2026-12-18T13:56:11.3891793Z A total of 1 test files matched the specified pattern.
+2026-12-18T13:56:25.9389623Z Results File: C:\AG\dev\d_7\_work\_temp\adminbuildtfs_HIROSHIMA02S_2026-12-18_08_56_20_net10.0.trx
+2026-12-18T13:56:25.9423301Z 
+2026-12-18T13:56:25.9503891Z Passed!  - Failed:     0, Passed:   234, Skipped:     0, Total:   234, Duration: 1 s - AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.dll (net10.0)
+2026-12-18T13:56:26.4000087Z 
+2026-12-18T13:56:26.4006567Z Attachments:
+2026-12-18T13:56:26.4012878Z   C:\AG\dev\d_7\_work\_temp\025c38c4-05f4-47b3-8f32-ca85fdfa5fe3\coverage.opencover.xml
+2026-12-18T13:56:26.5196804Z 
+2026-12-18T13:56:29.3935415Z Result Attachments will be stored in LogStore
+2026-12-18T13:56:29.4955949Z Run Attachments will be stored in LogStore
+2026-12-18T13:56:30.1900274Z Info: Azure Pipelines hosted agents have been updated and now contain .Net 5.x SDK/Runtime along with the older .Net Core version which are currently lts. Unless you have locked down a SDK version for your project(s), 5.x SDK might be picked up which might have breaking behavior as compared to previous versions. You can learn more about the breaking changes here: https://docs.microsoft.com/en-us/dotnet/core/tools/ and https://docs.microsoft.com/en-us/dotnet/core/compatibility/ . To learn about more such changes and troubleshoot, refer here: https://docs.microsoft.com/en-us/azure/devops/pipelines/tasks/build/dotnet-core-cli?view=azure-devops#troubleshooting
+2026-12-18T13:56:30.1917736Z ##[section]Async Command Start: Publish test results
+2026-12-18T13:56:30.7817048Z Publishing test results to test run '1079372'.
+2026-12-18T13:56:30.7846345Z TestResults To Publish 234, Test run id:1079372
+2026-12-18T13:56:30.7911317Z Test results publishing 234, remaining: 0. Test run id: 1079372
+2026-12-18T13:56:35.0534214Z Published Test Run : https://dev.azure.com/AEL-Fanaia/Auditoria%20Nova/_TestManagement/Runs?runId=1079372&_a=runCharts
+2026-12-18T13:56:35.1803740Z ##[section]Async Command End: Publish test results
+2026-12-18T13:56:35.1805855Z ##[section]Finishing: Ejecutar pruebas unitarias con cobertura
 
-jobs:
-- job: Job_1
-  displayName: Agent job 1
-  pool:
-    name: DEV
-  steps:
-  - checkout: self
-    clean: true
-    fetchDepth: 0
+LOG PUBLICAR
 
-  - task: UseDotNet@2
-    displayName: 'Usar .NET 10 SDK'
-    inputs:
-      packageType: 'sdk'
-      version: '10.x'
-
-  - task: NuGetAuthenticate@1
-    displayName: 'NuGet Authenticate'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Restore NuGet Packages'
-    inputs:
-      command: 'restore'
-      projects: '$(solution)'
-      feedsToUse: 'config'
-      nugetConfigPath: 'nuget.config'
-
-  - task: SonarQubePrepare@7
-    displayName: 'Prepare analysis on SonarQube'
-    inputs:
-      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
-      scannerMode: 'dotnet'
-      projectKey: '$(sonarProject)'
-      projectName: '$(sonarProject)'
-      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      extraProperties: |
-        sonar.cs.opencover.reportsPaths=$(Agent.TempDirectory)/**/coverage.opencover.xml
-        sonar.cs.vstest.reportsPaths=$(Agent.TempDirectory)/*.trx
-        sonar.coverage.exclusions=**/AEL.Auditoria.ExportacionEventos.DurableFunction/Program.cs
-        sonar.inclusions=**/*.cs
-        sonar.scm.exclusions.disabled=true
-        sonar.scm.provider=git
-        sonar.cpd.cross_project=false
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Build project'
-    inputs:
-      command: 'build'
-      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.csproj'
-      arguments: '--configuration $(buildConfiguration) --no-restore'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Ejecutar pruebas unitarias con cobertura'
-    inputs:
-      command: 'test'
-      projects: '$(testProject)'
-      arguments: '--configuration $(buildConfiguration) --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
-      publishTestResults: true
-      testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
-
-  - task: SonarQubeAnalyze@7
-    displayName: 'Run Code Analysis'
-    inputs:
-      jdkversion: 'JAVA_HOME_21_X64'
-
-  - task: SonarQubePublish@7
-    displayName: 'Publish Quality Gate Result'
-    inputs:
-      pollingTimeoutSec: '500'
-
-  - task: sonar-buildbreaker@8
-    displayName: 'Break build on quality gate failure'
-    inputs:
-      SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
-
-  - task: PostBuildCleanup@3
-    displayName: 'Clean Agent Directories'
-    condition: always()
