@@ -1,4 +1,11 @@
 name: $(date:yyyyMMdd)$(rev:.r)
+
+variables:
+  buildConfiguration: 'Release'
+  sonarProject: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
+  solution: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.slnx'
+  testProject: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
+
 jobs:
 - job: Job_1
   displayName: Agent job 1
@@ -6,83 +13,74 @@ jobs:
     name: DEV
   steps:
   - checkout: self
-    clean: true 
+    clean: true
+    fetchDepth: 0
 
   - task: UseDotNet@2
+    displayName: 'Usar .NET 10 SDK'
     inputs:
-        packageType: 'sdk'
-        version: '10.x'
+      packageType: 'sdk'
+      version: '10.x'
 
   - task: NuGetAuthenticate@1
+    displayName: 'NuGet Authenticate'
+
   - task: DotNetCoreCLI@2
     displayName: 'Restore NuGet Packages'
     inputs:
       command: 'restore'
-      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.slnx'
+      projects: '$(solution)'
       feedsToUse: 'config'
       nugetConfigPath: 'nuget.config'
- 
-  - task: SonarQubePrepare@5
-    displayName: Prepare analysis on SonarQube
+
+  - task: SonarQubePrepare@7
+    displayName: 'Prepare analysis on SonarQube'
     inputs:
       SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
-      scannerMode: 'MSBuild'
-      projectKey: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
-      projectName: 'AEL.Auditoria.ExportacionEventos.DFuncion:Quality'
+      scannerMode: 'dotnet'
+      projectKey: '$(sonarProject)'
+      projectName: '$(sonarProject)'
       projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
       extraProperties: |
-        sonar.scm.exclusions.disabled=true
-        sonar.verbose=true
-        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/**/coverage.opencover.xml
+        sonar.cs.opencover.reportsPaths=$(Agent.TempDirectory)/**/coverage.opencover.xml
+        sonar.cs.vstest.reportsPaths=$(Agent.TempDirectory)/*.trx
         sonar.coverage.exclusions=**/AEL.Auditoria.ExportacionEventos.DurableFunction/Program.cs
-        sonar.scanner.opts=-Xmx2048m
-        sonar.scm.provider=git
         sonar.inclusions=**/*.cs
+        sonar.scm.exclusions.disabled=true
+        sonar.scm.provider=git
         sonar.cpd.cross_project=false
-        
+
   - task: DotNetCoreCLI@2
-    displayName: Build project
+    displayName: 'Build solution'
     inputs:
       command: 'build'
-      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.csproj'
-      arguments: '--configuration Release --no-restore'
+      projects: '$(solution)'
+      arguments: '--configuration $(buildConfiguration) --no-restore'
 
   - task: DotNetCoreCLI@2
     displayName: 'Ejecutar pruebas unitarias con cobertura'
-    continueOnError: True
-    enabled: True
     inputs:
       command: 'test'
-      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest.csproj'
-      arguments: '--configuration Release --collect:"XPlat Code Coverage" --logger "trx;LogFileName=results.trx" --results-directory $(System.DefaultWorkingDirectory)/TestResults -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover,cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
-      publishTestResults: false
+      projects: '$(testProject)'
+      arguments: '--configuration $(buildConfiguration) --no-build --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
+      publishTestResults: true
+      testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
 
-  - task: SonarQubeAnalyze@5
+  - task: SonarQubeAnalyze@7
+    displayName: 'Run Code Analysis'
     inputs:
-      jdkversion: 'JAVA_HOME_17_X64'
-  - task: SonarQubePublish@5
+      jdkversion: 'JAVA_HOME_21_X64'
+
+  - task: SonarQubePublish@7
+    displayName: 'Publish Quality Gate Result'
     inputs:
       pollingTimeoutSec: '500'
 
-  - task: PublishTestResults@2
-    displayName: 'Publicar resultados de pruebas'
-    condition: succeededOrFailed()
-    inputs:
-      testResultsFormat: 'VSTest'
-      testResultsFiles: '**/*.trx'
-      searchFolder: '$(System.DefaultWorkingDirectory)/TestResults'
-      testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
-
-  - task: PublishCodeCoverageResults@2
-    displayName: 'Publicar cobertura'
-    condition: succeededOrFailed()
-    inputs:
-      summaryFileLocation: '$(System.DefaultWorkingDirectory)/TestResults/**/coverage.cobertura.xml'
-
   - task: sonar-buildbreaker@8
-    displayName: Break build on quality gate failure
+    displayName: 'Break build on quality gate failure'
     inputs:
       SonarQube: 'Sonar Qube 8.3 Fanaia Auditoria Nova'
 
   - task: PostBuildCleanup@3
-    displayName: Clean Agent Directories
+    displayName: 'Clean Agent Directories'
+    condition: always()
