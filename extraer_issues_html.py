@@ -51,10 +51,10 @@ jobs:
         sonar.cpd.cross_project=false
 
   - task: DotNetCoreCLI@2
-    displayName: 'Build solution'
+    displayName: 'Build project'
     inputs:
       command: 'build'
-      projects: '$(solution)'
+      projects: '**/AEL.Auditoria.ExportacionEventos.DurableFunction.csproj'
       arguments: '--configuration $(buildConfiguration) --no-restore'
 
   - task: DotNetCoreCLI@2
@@ -62,7 +62,7 @@ jobs:
     inputs:
       command: 'test'
       projects: '$(testProject)'
-      arguments: '--configuration $(buildConfiguration) --no-build --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
+      arguments: '--configuration $(buildConfiguration) --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeAssembliesWithoutSources=None'
       publishTestResults: true
       testRunTitle: 'AEL.Auditoria.ExportacionEventos.DurableFunction.UnitTest'
 
