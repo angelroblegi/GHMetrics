@@ -1,11 +1,34 @@
-2026-12-21T19:33:30.7534865Z ##[section]Starting: Break *** on quality gate failure
-2026-12-21T19:33:30.7544405Z ==============================================================================
-2026-12-21T19:33:30.7544517Z Task         : SonarQube build breaker
-2026-12-21T19:33:30.7544595Z Description  : Break the build when the quality gate fails.
-2026-12-21T19:33:30.7544679Z Version      : 8.1.3
-2026-12-21T19:33:30.7544735Z Author       : Simon de Lang
-2026-12-21T19:33:30.7544799Z Help         : 
-2026-12-21T19:33:30.7544854Z ==============================================================================
-2026-12-21T19:33:33.0303718Z Number of analyses in this ***: 0
-2026-12-21T19:33:33.0304810Z Summary of statusses: 
-2026-12-21T19:33:33.0498937Z ##[section]Finishing: Break *** on quality gate failure
+from getpass import getpass
+
+import requests
+
+PROYECTO = "Administradora.Monitor.Nube:PruebaQG"
+VERIFICAR_SSL = True
+
+if not PROYECTO.endswith(":PruebaQG"):
+    raise SystemExit("Bloqueado: solo se eliminan proyectos que terminen en ':PruebaQG'.")
+
+url = input("URL de SonarQube: ").strip().rstrip("/")
+token = getpass("Token de usuario: ").strip()
+
+s = requests.Session()
+s.auth = (token, "")
+s.verify = VERIFICAR_SSL
+
+r = s.get(f"{url}/api/components/show", params={"component": PROYECTO}, timeout=30)
+if r.status_code == 404:
+    raise SystemExit(f"El proyecto '{PROYECTO}' no existe.")
+if r.status_code != 200:
+    raise SystemExit(f"No se pudo consultar: HTTP {r.status_code} {r.text[:200]}")
+
+print(f"Se eliminará '{PROYECTO}' de {url}. No se puede deshacer.")
+if input("Escribe la key completa para confirmar: ").strip() != PROYECTO:
+    raise SystemExit("Cancelado. No se eliminó nada.")
+
+r = s.post(f"{url}/api/projects/delete", data={"project": PROYECTO}, timeout=120, allow_redirects=False)
+if r.status_code == 204:
+    print("Proyecto eliminado.")
+elif r.status_code in (401, 403):
+    raise SystemExit("El token no tiene permiso para eliminar el proyecto.")
+else:
+    raise SystemExit(f"No se pudo eliminar: HTTP {r.status_code} {r.text[:200]}")
