@@ -7,23 +7,22 @@ jobs:
   steps:
   - checkout: self
     clean: true
-  
+
   - task: DotNetCoreCLI@2
     displayName: 'Restore NuGet Packages'
     inputs:
       command: 'restore'
       projects: 'Administradora.Publicador/Administradora.Publicador/Administradora.Publicador.sln'
+
   - task: SonarQubePrepare@5
     displayName: Prepare analysis on SonarQube
     inputs:
       SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
-      scannerMode: 'CLI'
-      configMode: 'manual'
-      cliProjectKey: 'Administradora.Publicador.Nube:Quality'
-      cliProjectName: 'Administradora.Publicador.Nube:Quality'
-      cliProjectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      cliSources: '$(build.sourcesDirectory)/Administradora.Publicador/Administradora.Publicador/'
-    
+      scannerMode: 'MSBuild'
+      projectKey: 'Administradora.Publicador.Nube:PruebaQG'
+      projectName: 'Administradora.Publicador.Nube:PruebaQG'
+      projectVersion: '1.0'
+
   - task: DotNetCoreCLI@2
     displayName: 'Build project'
     inputs:
@@ -33,10 +32,12 @@ jobs:
 
   - task: SonarQubeAnalyze@5
     displayName: Run Code Analysis
+
   - task: SonarQubePublish@5
     displayName: Publish Quality Gate Result
     inputs:
       pollingTimeoutSec: 500
+
   - task: sonar-buildbreaker@8
     displayName: Break build on quality gate failure
     inputs:
