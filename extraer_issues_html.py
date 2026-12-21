@@ -1,18 +1,17 @@
-from getpass import getpass
-
 import requests
 
+SONAR_URL = "https://tu-sonar"
+SONAR_TOKEN = "TU_TOKEN"
 PROYECTO = "Administradora.Monitor.Nube:PruebaQG"
 VERIFICAR_SSL = True
 
 if not PROYECTO.endswith(":PruebaQG"):
     raise SystemExit("Bloqueado: solo se eliminan proyectos que terminen en ':PruebaQG'.")
 
-url = input("URL de SonarQube: ").strip().rstrip("/")
-token = getpass("Token de usuario: ").strip()
+url = SONAR_URL.strip().rstrip("/")
 
 s = requests.Session()
-s.auth = (token, "")
+s.auth = (SONAR_TOKEN.strip(), "")
 s.verify = VERIFICAR_SSL
 
 r = s.get(f"{url}/api/components/show", params={"component": PROYECTO}, timeout=30)
