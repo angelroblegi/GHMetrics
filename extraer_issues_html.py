@@ -11,7 +11,7 @@ jobs:
   - task: NuGetAuthenticate@1
     inputs:
       nuGetServiceConnections: 'Feed_Transversales_Auditoria'
-      
+
   - task: DotNetCoreCLI@2
     displayName: 'Restore NuGet Packages'
     inputs:
@@ -25,9 +25,9 @@ jobs:
     inputs:
       SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
       scannerMode: 'MSBuild'
-      projectKey: 'Administradora.Monitor.Nube:Quality'
-      projectName: 'Administradora.Monitor.Nube:Quality'
-      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+      projectKey: 'Administradora.Monitor.Nube:PruebaQG'
+      projectName: 'Administradora.Monitor.Nube:PruebaQG'
+      projectVersion: '1.0'
 
   - task: DotNetCoreCLI@2
     displayName: 'Build project'
@@ -38,10 +38,12 @@ jobs:
 
   - task: SonarQubeAnalyze@5
     displayName: Run Code Analysis
+
   - task: SonarQubePublish@5
     displayName: Publish Quality Gate Result
     inputs:
       pollingTimeoutSec: 500
+
   - task: sonar-buildbreaker@8
     displayName: Break build on quality gate failure
     inputs:
@@ -49,3 +51,4 @@ jobs:
 
   - task: PostBuildCleanup@3
     displayName: Clean Agent Directories
+    condition: always()
