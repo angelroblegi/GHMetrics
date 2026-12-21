@@ -1,36 +1,55 @@
-import requests
-import urllib3
+name: $(date:yyyyMMdd)$(rev:.r)
+jobs:
+- job: Phase_1
+  displayName: Trabajo de agente 1
+  pool:
+    name: DEV
+  steps:
+  - checkout: self
+    clean: true
+    fetchDepth: 0
 
-SONAR_URL = "https://tu-sonar"
-SONAR_TOKEN = "TU_TOKEN"
-PROYECTO = "Administradora.Monitor.Nube:PruebaQG"
-VERIFICAR_SSL = False
+  - task: NuGetAuthenticate@1
+    inputs:
+      nuGetServiceConnections: 'Feed_Transversales_Auditoria'
 
-if not VERIFICAR_SSL:
-    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+  - task: DotNetCoreCLI@2
+    displayName: 'Restore NuGet Packages'
+    inputs:
+      command: 'restore'
+      projects: 'Administradora.Monitor/Administradora.Monitor.sln'
+      feedsToUse: 'config'
+      nugetConfigPath: '$(build.sourcesDirectory)/Nuget/nuget.config'
 
-if not PROYECTO.endswith(":PruebaQG"):
-    raise SystemExit("Bloqueado: solo se eliminan proyectos que terminen en ':PruebaQG'.")
+  - task: SonarQubePrepare@7
+    displayName: Prepare analysis on SonarQube
+    inputs:
+      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
+      scannerMode: 'dotnet'
+      projectKey: 'Administradora.Monitor.Nube:Quality'
+      projectName: 'Administradora.Monitor.Nube:Quality'
+      projectVersion: '1.0'
+      extraProperties: |
+        sonar.qualitygate.wait=true
+        sonar.qualitygate.timeout=500
+        sonar.newCode.referenceBranch=main
 
-url = SONAR_URL.strip().rstrip("/")
-auth = (SONAR_TOKEN.strip(), "")
+  - task: DotNetCoreCLI@2
+    displayName: 'Build project'
+    inputs:
+      command: 'build'
+      projects: 'Administradora.Monitor/Administradora.Monitor.Funcion/Administradora.Monitor.Funcion.csproj'
+      arguments: '--configuration Release --no-restore'
 
-r = requests.get(f"{url}/api/components/show", params={"component": PROYECTO},
-                 auth=auth, verify=VERIFICAR_SSL, timeout=30)
-if r.status_code == 404:
-    raise SystemExit(f"El proyecto '{PROYECTO}' no existe.")
-if r.status_code != 200:
-    raise SystemExit(f"No se pudo consultar: HTTP {r.status_code} {r.text[:200]}")
+  - task: SonarQubeAnalyze@7
+    displayName: Run Code Analysis
 
-print(f"Se eliminará '{PROYECTO}' de {url}. No se puede deshacer.")
-if input("Escribe la key completa para confirmar: ").strip() != PROYECTO:
-    raise SystemExit("Cancelado. No se eliminó nada.")
+  - task: SonarQubePublish@7
+    displayName: Publish Quality Gate Result
+    condition: succeededOrFailed()
+    inputs:
+      pollingTimeoutSec: '500'
 
-r = requests.post(f"{url}/api/projects/delete", data={"project": PROYECTO},
-                  auth=auth, verify=VERIFICAR_SSL, timeout=120, allow_redirects=False)
-if r.status_code == 204:
-    print("Proyecto eliminado.")
-elif r.status_code in (401, 403):
-    raise SystemExit("El token no tiene permiso para eliminar el proyecto.")
-else:
-    raise SystemExit(f"No se pudo eliminar: HTTP {r.status_code} {r.text[:200]}")
+  - task: PostBuildCleanup@3
+    displayName: Clean Agent Directories
+    condition: always()
