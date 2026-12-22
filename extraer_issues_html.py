@@ -28,7 +28,7 @@ jobs:
     inputs:
       script: '"C:\Program Files (x86)\NuGet\Nuget.exe" update -DependencyVersion Ignore mafawcf01.sln -NonInteractive -ConfigFile "$(build.sourcesDirectory)\Nuget\nuget.config" -source $(FeedsNugetUpdate) -prerelease'
       workingDirectory: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/'
-  - task: SonarQubePrepare@7
+  - task: SonarQubePrepare@9
     displayName: Prepare analysis on SonarQube
     inputs:
       SonarQube: 'Sonar Qube 8.3'
@@ -38,7 +38,7 @@ jobs:
       projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
       extraProperties: |
         sonar.inclusions=**/MafaWCF01/**
-        sonar.exclusions=**/MafaWCF01/.nuget/**,**/MafaWCF01/Manual/**
+        sonar.exclusions=**/MafaWCF01/.nuget/**,**/MafaWCF01/Manual/**,**/MafaWCF01/packages/**,**/bin/**,**/obj/**
   - task: MSBuild@1
     name: MSBuild_4
     displayName: Build solution $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln
@@ -47,17 +47,17 @@ jobs:
       msbuildArchitecture: 'x64'
       configuration: '$(BuildConfiguration)'
       clean: true
-  - task: SonarQubeAnalyze@7
+  - task: SonarQubeAnalyze@9
     displayName: Run Code Analysis
     inputs:
       jdkversion: 'JAVA_HOME_17_X64'
-  - task: SonarQubePublish@7
+  - task: SonarQubePublish@9
     displayName: Publish Quality Gate Result
     inputs:
       pollingTimeoutSec: '500'
   - task: sonar-buildbreaker@8
     displayName: Break build on quality gate failure
     inputs:
-      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
+      SonarQube: 'Sonar Qube 8.3'
   - task: PostBuildCleanup@3
     displayName: Clean Agent Directories
