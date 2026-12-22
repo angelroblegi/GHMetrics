@@ -7,7 +7,7 @@ jobs:
   steps:
   - checkout: self
     clean: true
-  - task: NuGetAuthenticate@2
+  - task: NuGetAuthenticate@1
     inputs:
       nuGetServiceConnections: 'Feed_Transversales_Auditoria'
   - task: NuGetCommand@2
@@ -18,18 +18,16 @@ jobs:
       restoreSolution: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln'
       feedsToUse: 'config'
       nugetConfigPath: '$(build.sourcesdirectory)/Nuget/nuget.config'
-  - task: CmdLine@1
+  - task: CmdLine@2
     displayName: Update Nuget release
     inputs:
-      filename: C:\Program Files (x86)\NuGet\Nuget.exe
-      arguments: update mafawcf01.sln -NonInteractive -ConfigFile $(build.sourcesDirectory)\Nuget\nuget.config
-      workingFolder: $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/
-  - task: CmdLine@1
+      script: '"C:\Program Files (x86)\NuGet\Nuget.exe" update mafawcf01.sln -NonInteractive -ConfigFile "$(build.sourcesDirectory)\Nuget\nuget.config"'
+      workingDirectory: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/'
+  - task: CmdLine@2
     displayName: Update nuget prerelease
     inputs:
-      filename: C:\Program Files (x86)\NuGet\Nuget.exe
-      arguments: update -DependencyVersion Ignore mafawcf01.sln -NonInteractive -ConfigFile $(build.sourcesDirectory)\Nuget\nuget.config -source $(FeedsNugetUpdate) -prerelease
-      workingFolder: $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/
+      script: '"C:\Program Files (x86)\NuGet\Nuget.exe" update -DependencyVersion Ignore mafawcf01.sln -NonInteractive -ConfigFile "$(build.sourcesDirectory)\Nuget\nuget.config" -source $(FeedsNugetUpdate) -prerelease'
+      workingDirectory: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/'
   - task: SonarQubePrepare@7
     displayName: Prepare analysis on SonarQube
     inputs:
@@ -60,4 +58,3 @@ jobs:
       SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
   - task: PostBuildCleanup@3
     displayName: Clean Agent Directories
- 
