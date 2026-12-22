@@ -7,49 +7,57 @@ jobs:
   steps:
   - checkout: self
     clean: true
-    fetchDepth: 0
-
-  - task: NuGetAuthenticate@1
+  - task: NuGetAuthenticate@2
     inputs:
       nuGetServiceConnections: 'Feed_Transversales_Auditoria'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Restore NuGet Packages'
+  - task: NuGetCommand@2
+    name: NuGetInstaller_1
+    displayName: NuGet restore $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln
     inputs:
       command: 'restore'
-      projects: 'Administradora.Monitor/Administradora.Monitor.sln'
+      restoreSolution: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln'
       feedsToUse: 'config'
-      nugetConfigPath: '$(build.sourcesDirectory)/Nuget/nuget.config'
-
+      nugetConfigPath: '$(build.sourcesdirectory)/Nuget/nuget.config'
+  - task: CmdLine@1
+    displayName: Update Nuget release
+    inputs:
+      filename: C:\Program Files (x86)\NuGet\Nuget.exe
+      arguments: update mafawcf01.sln -NonInteractive -ConfigFile $(build.sourcesDirectory)\Nuget\nuget.config
+      workingFolder: $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/
+  - task: CmdLine@1
+    displayName: Update nuget prerelease
+    inputs:
+      filename: C:\Program Files (x86)\NuGet\Nuget.exe
+      arguments: update -DependencyVersion Ignore mafawcf01.sln -NonInteractive -ConfigFile $(build.sourcesDirectory)\Nuget\nuget.config -source $(FeedsNugetUpdate) -prerelease
+      workingFolder: $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/
   - task: SonarQubePrepare@7
     displayName: Prepare analysis on SonarQube
     inputs:
-      SonarQube: 'c920b15f-1de4-45cf-8de8-00186bd2439a'
+      SonarQube: 'Sonar Qube 8.3'
       scannerMode: 'dotnet'
-      projectKey: 'Administradora.Monitor.Nube:Quality'
-      projectName: 'Administradora.Monitor.Nube:Quality'
-      projectVersion: '1.0'
-      extraProperties: |
-        sonar.qualitygate.wait=true
-        sonar.qualitygate.timeout=500
-        sonar.newCode.referenceBranch=main
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Build project'
+      projectKey: 'MafaWCF01:Quality'
+      projectName: 'MafaWCF01:Quality'
+      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
+  - task: MSBuild@1
+    name: MSBuild_4
+    displayName: Build solution $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln
     inputs:
-      command: 'build'
-      projects: 'Administradora.Monitor/Administradora.Monitor.Funcion/Administradora.Monitor.Funcion.csproj'
-      arguments: '--configuration Release --no-restore'
-
+      solution: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln'
+      msbuildArchitecture: 'x64'
+      configuration: '$(BuildConfiguration)'
+      clean: true
   - task: SonarQubeAnalyze@7
     displayName: Run Code Analysis
-
+    inputs:
+      jdkversion: 'JAVA_HOME_17_X64'
   - task: SonarQubePublish@7
     displayName: Publish Quality Gate Result
-    condition: succeededOrFailed()
     inputs:
       pollingTimeoutSec: '500'
-
+  - task: sonar-buildbreaker@8
+    displayName: Break build on quality gate failure
+    inputs:
+      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
   - task: PostBuildCleanup@3
     displayName: Clean Agent Directories
-    condition: always()
+ 
