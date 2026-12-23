@@ -1,13 +1,7 @@
-name: $(date:yyyyMMdd)
-resources:
-  repositories:
-  - repository: self
-    type: git
-    ref: refs/heads/develop
+name: $(date:yyyyMMdd)$(rev:.r)
 jobs:
 - job: Phase_1
   displayName: Trabajo de agente 1
-  timeoutInMinutes: 0
   pool:
     name: DEV
   steps:
@@ -15,45 +9,56 @@ jobs:
     clean: true
   - task: NuGetAuthenticate@1
     inputs:
-      nuGetServiceConnections: 'Feed_Transversales_Auditoria, Feed_Transversales_ControlAcceso, Feed_Transversales_Notificaciones, Feed_Transversales_Personas'
+      nuGetServiceConnections: 'Feed_Transversales_Auditoria'
   - task: NuGetCommand@2
+    name: NuGetInstaller_1
+    displayName: NuGet restore $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln
     inputs:
       command: 'restore'
-      restoreSolution: 'Contratos\Mareigua.Fanaia.Contratos.sln'
+      restoreSolution: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln'
       feedsToUse: 'config'
       nugetConfigPath: '$(build.sourcesdirectory)/Nuget/nuget.config'
-  - task: CmdLine@1
-    displayName: 'Run C:\Program Files (x86)\NuGet\Nuget.exe'
+  - task: CmdLine@2
+    displayName: Update Nuget release
     inputs:
-      filename: 'C:\Program Files (x86)\NuGet\Nuget.exe'
-      arguments: 'update Mareigua.Fanaia.Contratos.sln -NonInteractive -ConfigFile "$(build.sourcesDirectory)\Nuget\nuget.config"'
-      workingFolder: Contratos/
-  - task: SonarQubePrepare@4
+      script: '"C:\Program Files (x86)\NuGet\Nuget.exe" update mafawcf01.sln -NonInteractive -ConfigFile "$(build.sourcesDirectory)\Nuget\nuget.config"'
+      workingDirectory: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/'
+  - task: CmdLine@2
+    displayName: Update nuget prerelease
+    inputs:
+      script: '"C:\Program Files (x86)\NuGet\Nuget.exe" update -DependencyVersion Ignore mafawcf01.sln -NonInteractive -ConfigFile "$(build.sourcesDirectory)\Nuget\nuget.config" -source $(FeedsNugetUpdate) -prerelease'
+      workingDirectory: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/'
+  - task: SonarQubePrepare@9
     displayName: Prepare analysis on SonarQube
     inputs:
-      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
-      projectKey: Mareigua.Fanaia.Contratos.Aplicacion:Quality
-      projectName: Mareigua.Fanaia.Contratos.Aplicacion:Quality
-      projectVersion: $(Build.BuildNumber)_$(Build.SourceBranchName)
+      SonarQube: 'Sonar Qube 8.3'
+      scannerMode: 'dotnet'
+      projectKey: 'MafaWCF01:Quality'
+      projectName: 'MafaWCF01:Quality'
+      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
       extraProperties: |
-        sonar.branch.name=$(Build.SourceBranchName)
+        sonar.inclusions=**/MafaWCF01/**
+        sonar.exclusions=**/MafaWCF01/.nuget/**,**/MafaWCF01/Manual/**,**/MafaWCF01/packages/**,**/bin/**,**/obj/**
+        sonar.coverage.exclusions=**/*
   - task: MSBuild@1
     name: MSBuild_4
-    displayName: Build solution Contratos\Mareigua.Fanaia.Contratos.Aplicacion\Mareigua.Fanaia.Contratos.Aplicacion.csproj
+    displayName: Build solution $(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln
     inputs:
-      solution: Contratos\Mareigua.Fanaia.Contratos.Aplicacion\Mareigua.Fanaia.Contratos.Aplicacion.csproj
-      msbuildArchitecture: x64
-      msbuildArguments: /p:DeployOnBuild=True /p:DeployDefaultTarget=WebPublish /p:WebPublishMethod=FileSystem /p:DeleteExistingFiles=True /p:publishUrl=$(build.artifactstagingdirectory)\Contratos\Mareigua.Fanaia.Contratos.Aplicacion /p:ExcludeFoldersFromDeployment="App_Code" /p:DeleteExistingFiles=True /p:EnableUpdateable=True /p:PrecompileBeforePublish=true /p:DebugSymbols=true /p:WDPMergeOption=DonotMerge
+      solution: '$(build.sourcesdirectory)/Applications/WCF/MafaWCF01/mafawcf01.sln'
+      msbuildArchitecture: 'x64'
+      configuration: '$(BuildConfiguration)'
       clean: true
-  - task: SonarQubeAnalyze@5
+  - task: SonarQubeAnalyze@9
     displayName: Run Code Analysis
-  - task: SonarQubePublish@5
+    inputs:
+      jdkversion: 'JAVA_HOME_17_X64'
+  - task: SonarQubePublish@9
     displayName: Publish Quality Gate Result
     inputs:
-      pollingTimeoutSec: 500
+      pollingTimeoutSec: '500'
   - task: sonar-buildbreaker@8
     displayName: Break build on quality gate failure
     inputs:
-      SonarQube: c920b15f-1de4-45cf-8de8-00186bd2439a
+      SonarQube: 'Sonar Qube 8.3'
   - task: PostBuildCleanup@3
     displayName: Clean Agent Directories
