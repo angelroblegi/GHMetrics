@@ -1,100 +1,55 @@
-name: $(date:yyyyMMdd)$(rev:.r)
-resources:
-  repositories:
-  - repository: nova
-    type: git
-    name: 'Auditoria Nova/AEL.Auditoria.Libreria'
-    ref: refs/heads/main
-variables:
-  MSBUILDDISABLENODEREUSE: '1'
-jobs:
-- job: Job_1
-  displayName: Agent job 1
-  pool:
-    name: DEV
-  steps:
-  - checkout: self
-    clean: true
-    path: s
-  - checkout: nova
-    clean: true
-    path: s/.dependencies/AEL.Auditoria.Libreria
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Restore NuGet Packages'
-    inputs:
-      command: 'restore'
-      projects: '**/AEL.Facturador.BFF.sln'
-      feedsToUse: 'select'
-
-  - task: SonarQubePrepare@5
-    displayName: Prepare analysis on SonarQube
-    inputs:
-      SonarQube: 'Sonar Qube 8.3 Facturador AEL'
-      scannerMode: 'MSBuild'
-      projectKey: 'AEL.Facturador.BFF:Quality'
-      projectName: 'AEL.Facturador.BFF:Quality'
-      projectVersion: '$(Build.BuildNumber)_$(Build.SourceBranchName)'
-      extraProperties: |
-        sonar.scm.exclusions.disabled=true
-        sonar.verbose=true
-        sonar.cs.opencover.reportsPaths=$(System.DefaultWorkingDirectory)/TestResults/coverage.opencover.xml
-        sonar.scanner.opts=-Xmx2048m
-        sonar.scm.provider=git
-        sonar.inclusions=**/*.cs
-        sonar.cpd.cross_project=false
-        sonar.inclusions=src/AEL.Facturador.BFF.API/**
-
-  - task: DotNetCoreCLI@2
-    displayName: Build project
-    inputs:
-      command: 'build'
-      projects: '**/AEL.Facturador.BFF.sln'
-      arguments: '--configuration Release --no-restore'
-
-  - task: PowerShell@2
-    displayName: 'Clean previous TestResults'
-    inputs:
-      targetType: 'inline'
-      script: 'Remove-Item "$(System.DefaultWorkingDirectory)/TestResults*" -Recurse -Force -ErrorAction SilentlyContinue'
-
-  - task: DotNetCoreCLI@2
-    displayName: 'Ejecutar pruebas unitarias con cobertura'
-    enabled: True
-    inputs:
-      command: 'test'
-      projects: '**/AEL.Facturador.BFF.Unittest.csproj'
-      arguments: '--configuration Release --collect:"XPlat Code Coverage;Format=opencover,cobertura" --results-directory $(System.DefaultWorkingDirectory)/TestResults'
-      publishTestResults: false
-
-  - task: CopyFiles@2
-    displayName: 'Copy Files to TestResults'
-    inputs:
-      Contents: '**/coverage.opencover.xml'
-      TargetFolder: '$(System.DefaultWorkingDirectory)/TestResults/'
-      flattenFolders: true
-
-  - task: reportgenerator@5
-    displayName: 'ReportGenerator'
-    enabled: true
-    inputs:
-      reports: '$(System.DefaultWorkingDirectory)/TestResults/**/coverage.opencover.xml'
-      targetdir: '$(Build.ArtifactStagingDirectory)/CodeCoverage'
-
-  - task: SonarQubeAnalyze@5
-    displayName: Run Code Analysis
-    inputs:
-      jdkversion: 'JAVA_HOME_21_X64'
-
-  - task: SonarQubePublish@5
-    displayName: Publish Quality Gate Result
-    inputs:
-      pollingTimeoutSec: 500
-
-  - task: sonar-buildbreaker@8
-    displayName: Break build on quality gate failure
-    inputs:
-      SonarQube: 'Sonar Qube 8.3 Facturador AEL'
-
-  - task: PostBuildCleanup@3
-    displayName: Clean Agent Directories
+2026-12-29T20:08:16.8387944Z ##[section]Starting: dotnet build
+2026-12-29T20:08:16.8404392Z ==============================================================================
+2026-12-29T20:08:16.8404525Z Task         : .NET Core
+2026-12-29T20:08:16.8404618Z Description  : Build, test, package, or publish a dotnet application, or run a custom dotnet command
+2026-12-29T20:08:16.8404718Z Version      : 2.281.1
+2026-12-29T20:08:16.8404852Z Author       : Microsoft Corporation
+2026-12-29T20:08:16.8404920Z Help         : https://docs.microsoft.com/azure/devops/pipelines/tasks/build/dotnet-core-cli
+2026-12-29T20:08:16.8405073Z ==============================================================================
+2026-12-29T20:08:17.5275489Z [command]C:\WINDOWS\system32\chcp.com 65001
+2026-12-29T20:08:17.5752756Z Active code page: 65001
+2026-12-29T20:08:17.5900254Z Info: .NET Core SDK/runtime 2.2 and 3.0 are now End of Life(EOL) and have been removed from all hosted agents. If you're using these SDK/runtimes on hosted agents, kindly upgrade to newer versions which are not EOL, or else use UseDotNet task to install the required version.
+2026-12-29T20:08:17.6382306Z [command]"C:\Program Files\dotnet\dotnet.exe" build C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Funcion\AEL.Facturador.DescargaDocumento.Funcion.csproj "-dl:CentralLogger,\"C:\AG\dev\d_8\_work\_tasks\DotNetCoreCLI_5541a522-603c-47ad-91fc-a4b1d163081b\2.281.1\dotnet-build-helpers\Microsoft.TeamFoundation.DistributedTask.MSBuild.Logger.dll\"*ForwardingLogger,\"C:\AG\dev\d_8\_work\_tasks\DotNetCoreCLI_5541a522-603c-47ad-91fc-a4b1d163081b\2.281.1\dotnet-build-helpers\Microsoft.TeamFoundation.DistributedTask.MSBuild.Logger.dll\"" --configuration Release --no-restore
+2026-12-29T20:08:19.4172847Z   AEL.Facturador.DescargaDocumento.Dominio -> C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Dominio\bin\Release\net10.0\AEL.Facturador.DescargaDocumento.Dominio.dll
+2026-12-29T20:08:19.4532201Z   Sonar: (AEL.Facturador.DescargaDocumento.Dominio.csproj) Project processed successfully
+2026-12-29T20:08:19.8416291Z ##[error]C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): Error MSB4018: The "MakeUniqueDir" task failed unexpectedly.
+System.UnauthorizedAccessException: Access to the path 'CAGdevd_8_work82.sonarqubeout' is denied.
+   at System.Threading.Mutex.CreateMutexCore(Boolean initiallyOwned, String name, NamedWaitHandleOptionsInternal options, Boolean& createdNew)
+   at System.Threading.Mutex..ctor(Boolean initiallyOwned, String name)
+   at SonarScanner.MSBuild.Common.UniqueDirectory.CreateNext(String path)
+   at SonarScanner.MSBuild.Tasks.MakeUniqueDir.Execute()
+   at Microsoft.Build.BackEnd.TaskExecutionHost.Execute()
+   at Microsoft.Build.BackEnd.TaskBuilder.ExecuteInstantiatedTask(TaskExecutionHost taskExecutionHost, TaskLoggingContext taskLoggingContext, TaskHost taskHost, ItemBucket bucket, TaskExecutionMode howToExecuteTask)
+2026-12-29T20:08:19.8423982Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018: The "MakeUniqueDir" task failed unexpectedly. [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:19.8424491Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018: System.UnauthorizedAccessException: Access to the path 'CAGdevd_8_work82.sonarqubeout' is denied. [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:19.8424952Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at System.Threading.Mutex.CreateMutexCore(Boolean initiallyOwned, String name, NamedWaitHandleOptionsInternal options, Boolean& createdNew) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:19.8427391Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at System.Threading.Mutex..ctor(Boolean initiallyOwned, String name) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:19.8427814Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at SonarScanner.MSBuild.Common.UniqueDirectory.CreateNext(String path) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:19.8428329Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at SonarScanner.MSBuild.Tasks.MakeUniqueDir.Execute() [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:19.8428869Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at Microsoft.Build.BackEnd.TaskExecutionHost.Execute() [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:19.8429495Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at Microsoft.Build.BackEnd.TaskBuilder.ExecuteInstantiatedTask(TaskExecutionHost taskExecutionHost, TaskLoggingContext taskLoggingContext, TaskHost taskHost, ItemBucket bucket, TaskExecutionMode howToExecuteTask) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.3502924Z   AEL.Facturador.DescargaDocumento.Infraestructura -> C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Infraestructura\bin\Release\net10.0\AEL.Facturador.DescargaDocumento.Infraestructura.dll
+2026-12-29T20:08:20.3889283Z   Sonar: (AEL.Facturador.DescargaDocumento.Infraestructura.csproj) Project processed successfully
+2026-12-29T20:08:20.4234911Z 
+2026-12-29T20:08:20.4241122Z Build FAILED.
+2026-12-29T20:08:20.4241222Z 
+2026-12-29T20:08:20.4244913Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018: The "MakeUniqueDir" task failed unexpectedly. [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4245382Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018: System.UnauthorizedAccessException: Access to the path 'CAGdevd_8_work82.sonarqubeout' is denied. [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4245878Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at System.Threading.Mutex.CreateMutexCore(Boolean initiallyOwned, String name, NamedWaitHandleOptionsInternal options, Boolean& createdNew) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4246323Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at System.Threading.Mutex..ctor(Boolean initiallyOwned, String name) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4247845Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at SonarScanner.MSBuild.Common.UniqueDirectory.CreateNext(String path) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4248254Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at SonarScanner.MSBuild.Tasks.MakeUniqueDir.Execute() [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4248652Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at Microsoft.Build.BackEnd.TaskExecutionHost.Execute() [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4249134Z C:\AG\dev\d_8\_work\82\.sonarqube\bin\targets\SonarQube.Integration.targets(357,5): error MSB4018:    at Microsoft.Build.BackEnd.TaskBuilder.ExecuteInstantiatedTask(TaskExecutionHost taskExecutionHost, TaskLoggingContext taskLoggingContext, TaskHost taskHost, ItemBucket bucket, TaskExecutionMode howToExecuteTask) [C:\AG\dev\d_8\_work\82\s\AEL.Facturador.DescargaDocumento.Function\AEL.Facturador.DescargaDocumento.Aplicacion\AEL.Facturador.DescargaDocumento.Aplicacion.csproj]
+2026-12-29T20:08:20.4249466Z     0 Warning(s)
+2026-12-29T20:08:20.4249597Z     1 Error(s)
+2026-12-29T20:08:20.4249644Z 
+2026-12-29T20:08:20.4249809Z Time Elapsed 00:00:02.40
+2026-12-29T20:08:20.7735667Z 
+2026-12-29T20:08:20.7958397Z ##[error]Error: The process 'C:\Program Files\dotnet\dotnet.exe' failed with exit code 1
+2026-12-29T20:08:20.7960177Z ##[warning].NET 5 has some compatibility issues with older Nuget versions(<=5.7), so if you are using an older Nuget version(and not dotnet cli) to restore, then the dotnet cli commands (e.g. dotnet build) which rely on such restored packages might fail. To mitigate such error, you can either: (1) - Use dotnet cli to restore, (2) - Use Nuget version 5.8 to restore, (3) - Use global.json using an older sdk version(<=3) to build
+2026-12-29T20:08:20.7961365Z Info: Azure Pipelines hosted agents have been updated and now contain .Net 5.x SDK/Runtime along with the older .Net Core version which are currently lts. Unless you have locked down a SDK version for your project(s), 5.x SDK might be picked up which might have breaking behavior as compared to previous versions. You can learn more about the breaking changes here: https://docs.microsoft.com/en-us/dotnet/core/tools/ and https://docs.microsoft.com/en-us/dotnet/core/compatibility/ . To learn about more such changes and troubleshoot, refer here: https://docs.microsoft.com/en-us/azure/devops/pipelines/tasks/build/dotnet-core-cli?view=azure-devops#troubleshooting
+2026-12-29T20:08:20.7962280Z ##[error]Dotnet command failed with non-zero exit code on the following projects : [
+  'C:\\AG\\dev\\d_8\\_work\\82\\s\\AEL.Facturador.DescargaDocumento.Function\\AEL.Facturador.DescargaDocumento.Funcion\\AEL.Facturador.DescargaDocumento.Funcion.csproj'
+]
+2026-12-29T20:08:20.8155137Z ##[section]Finishing: dotnet build
